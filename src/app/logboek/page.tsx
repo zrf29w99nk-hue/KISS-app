@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
-import { archiefKeuze, CATEGORIEEN, lijstLogboek, magVertrouwelijkZien, magVerwerken, STATUS_NAMEN } from "@/kern/logboek";
+import { categorieenVan } from "@/kern/logboek-categorieen";
+import { archiefKeuze, lijstLogboek, magVertrouwelijkZien, magVerwerken, STATUS_NAMEN } from "@/kern/logboek";
 import { archiveerInactieveItems, logboekInstellingen } from "@/kern/logboek-verwerking";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { LogboekLijst } from "@/components/LogboekLijst";
@@ -21,7 +22,9 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
   };
   // Eerst de automatische archivering (bekijken zelf telt niet als activiteit).
   await archiveerInactieveItems(ctx);
-  const [items, instellingen] = await Promise.all([lijstLogboek(ctx, { ...filter, limiet: LIMIET }), logboekInstellingen(ctx)]);
+  const [items, instellingen, categorieen] = await Promise.all([
+    lijstLogboek(ctx, { ...filter, limiet: LIMIET }), logboekInstellingen(ctx), categorieenVan(ctx),
+  ]);
   const archief = archiefKeuze(filter);
   const gefilterd = !!(filter.zoek || filter.categorie || filter.status || filter.archief || filter.verwijderd || filter.enkelEigen);
 
@@ -48,7 +51,7 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
         <label>Categorie
           <select name="categorie" defaultValue={filter.categorie}>
             <option value="">Alle</option>
-            {CATEGORIEEN.map((c) => <option key={c.code} value={c.code}>{c.naam}</option>)}
+            {categorieen.map((c) => <option key={c.code} value={c.code}>{c.naam}{c.actief ? "" : " (uitgeschakeld)"}</option>)}
             <option value="geen">Zonder categorie</option>
           </select>
         </label>
@@ -81,7 +84,7 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
 
       {items.length === 0
         ? <p className="melding">{gefilterd ? "Geen logboekitems gevonden met deze zoekopdracht." : "Nog geen logboekitems."}</p>
-        : <LogboekLijst items={items} />}
+        : <LogboekLijst items={items} categorieen={categorieen} />}
       {archief !== "werklijst" && !filter.verwijderd && (
         <p className="uitleg">Weergave: {archief === "archief" ? "enkel gearchiveerde items" : "werklijst én archief"}.</p>
       )}

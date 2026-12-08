@@ -2,6 +2,7 @@ import Link from "next/link";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { lijstLogboek } from "@/kern/logboek";
+import { categorieenVan } from "@/kern/logboek-categorieen";
 import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
 import { snelleInvoer } from "@/app/acties";
 import { SnelleInvoer } from "@/components/LogboekFormulieren";
@@ -10,7 +11,9 @@ import { LogboekLijst } from "@/components/LogboekLijst";
 export default async function Beginscherm() {
   const ctx = await actiefBedrijf();
   const magInvoeren = heeftRecht(ctx.rol, "logboek.invoeren");
-  const recent = magInvoeren ? await lijstLogboek(ctx, { enkelEigen: true, limiet: 5 }) : [];
+  const [recent, categorieen] = magInvoeren
+    ? await Promise.all([lijstLogboek(ctx, { enkelEigen: true, limiet: 5 }), categorieenVan(ctx)])
+    : [[], []];
   return (
     <>
       <h1>Beginscherm</h1>
@@ -21,7 +24,7 @@ export default async function Beginscherm() {
           <p className="uitleg">Een vaststelling, suggestie, incident, vraag of agendapunt? Een titel volstaat.</p>
           {magInvoeren
             ? <SnelleInvoer actie={snelleInvoer} bedrijfId={ctx.bedrijf.id}
-                regels={{ maxGrootte: MAX_GROOTTE, extensies: TOEGELATEN_EXTENSIES }} />
+                regels={{ maxGrootte: MAX_GROOTTE, extensies: TOEGELATEN_EXTENSIES }} categorieen={categorieen} />
             : <p>Je hebt geen recht om logboekitems in te voeren.</p>}
         </section>
         <section className="vak"><h2>Preventieagenda</h2><p className="uitleg">In opbouw (stap 9).</p></section>
@@ -32,7 +35,7 @@ export default async function Beginscherm() {
           <h2>Mijn laatste invoer</h2>
           {recent.length === 0
             ? <p className="uitleg">Je hebt nog niets ingevoerd.</p>
-            : <LogboekLijst items={recent} metAuteur={false} />}
+            : <LogboekLijst items={recent} categorieen={categorieen} metAuteur={false} />}
           <p><Link href="/logboek">Naar het volledige logboek</Link></p>
         </section>
       )}

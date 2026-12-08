@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { ActieStaat } from "@/app/acties";
-import { CATEGORIEEN, MAX_BIJLAGEN, MAX_BIJLAGEN_SAMEN, MAX_TEKST, MAX_TITEL } from "@/kern/logboek-regels";
+import type { Categorie } from "@/kern/logboek-regels";
+import { MAX_BIJLAGEN, MAX_BIJLAGEN_SAMEN, MAX_TEKST, MAX_TITEL } from "@/kern/logboek-regels";
 
 type Actie = (staat: ActieStaat | null, fd: FormData) => Promise<ActieStaat>;
 
@@ -32,12 +33,14 @@ function Bijlagenveld({ regels, inputRef, label = "Bestanden of foto's (optionee
   );
 }
 
-function Categoriekeuze({ waarde }: { waarde?: string | null }) {
+/** Enkel actieve categorieën, plus de huidige categorie van het item als die intussen uitgeschakeld werd. */
+function Categoriekeuze({ waarde, categorieen }: { waarde?: string | null; categorieen: readonly Categorie[] }) {
+  const keuzes = categorieen.filter((c) => c.actief || c.code === waarde);
   return (
     <label>Categorie (optioneel)
       <select name="categorie" defaultValue={waarde ?? ""}>
         <option value="">Geen categorie</option>
-        {CATEGORIEEN.map((c) => <option key={c.code} value={c.code}>{c.naam}</option>)}
+        {keuzes.map((c) => <option key={c.code} value={c.code}>{c.naam}{c.actief ? "" : " (uitgeschakeld)"}</option>)}
       </select>
     </label>
   );
@@ -71,7 +74,9 @@ function Resultaat({ staat, lokaal }: { staat: ActieStaat | null; lokaal: string
  * Snelle invoer op het beginscherm. Enkel de titel is verplicht.
  * Na bewaren wordt het formulier leeggemaakt, klaar voor het volgende item.
  */
-export function SnelleInvoer({ actie, bedrijfId, regels }: { actie: Actie; bedrijfId: string; regels: Bestandsregels }) {
+export function SnelleInvoer({ actie, bedrijfId, regels, categorieen }: {
+  actie: Actie; bedrijfId: string; regels: Bestandsregels; categorieen: readonly Categorie[];
+}) {
   const [staat, verstuur, bezig] = useActionState(actie, null);
   const [lokaal, setLokaal] = useState<string | null>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -104,7 +109,7 @@ export function SnelleInvoer({ actie, bedrijfId, regels }: { actie: Actie; bedri
           <label>Tekst (optioneel)
             <textarea name="tekst" rows={4} maxLength={MAX_TEKST} />
           </label>
-          <Categoriekeuze />
+          <Categoriekeuze categorieen={categorieen} />
           <Bijlagenveld regels={regels} inputRef={bestanden} />
         </div>
       </details>
@@ -115,8 +120,8 @@ export function SnelleInvoer({ actie, bedrijfId, regels }: { actie: Actie; bedri
 }
 
 /** Titel, tekst en categorie van een bestaand item aanvullen. */
-export function LogboekBewerken({ actie, bedrijfId, item }: {
-  actie: Actie; bedrijfId: string; item: { id: string; titel: string; tekst: string | null; categorie: string | null; vertrouwelijk: boolean };
+export function LogboekBewerken({ actie, bedrijfId, item, categorieen }: {
+  actie: Actie; bedrijfId: string; categorieen: readonly Categorie[]; item: { id: string; titel: string; tekst: string | null; categorie: string | null; vertrouwelijk: boolean };
 }) {
   const [staat, verstuur, bezig] = useActionState(actie, null);
   return (
@@ -129,7 +134,7 @@ export function LogboekBewerken({ actie, bedrijfId, item }: {
       <label>Tekst (optioneel)
         <textarea name="tekst" rows={6} maxLength={MAX_TEKST} defaultValue={item.tekst ?? ""} />
       </label>
-      <Categoriekeuze waarde={item.categorie} />
+      <Categoriekeuze waarde={item.categorie} categorieen={categorieen} />
       <Vertrouwelijkvak waarde={item.vertrouwelijk} />
       <button type="submit" disabled={bezig} className="knop">{bezig ? "Even geduld…" : "Wijzigingen bewaren"}</button>
       <Resultaat staat={staat} lokaal={null} />

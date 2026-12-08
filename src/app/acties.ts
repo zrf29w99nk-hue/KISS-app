@@ -11,10 +11,17 @@ import {
   BEDRIJF_COOKIE, contextVoorActie, foutBoodschap, huidigeGebruiker, leesSessie, leesSessieVers,
 } from "@/kern/sessie";
 import {
-  kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, vereisRecht, wijzigBedrijfsnaam, wijzigRol, zetModule,
+  kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, vereisRecht, wijzigRol, zetModule,
 } from "@/kern/toegang";
 import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand, type NieuwBestand } from "@/kern/bestanden";
 import { maakLogboekitem, verwijderBijlage, voegBijlagenToe, wijzigLogboekitem } from "@/kern/logboek";
+import {
+  beeindigNace, beeindigRol, hefEenheidOp, kenRolToe, maakEenheid, maakHoofdactiviteit, maakPersoon, voegNaceToe,
+  wijzigEenheid, wijzigIdentiteit, wijzigPersoon, zetPersoonActief,
+} from "@/kern/bedrijfsprofiel";
+import {
+  hernoemCategorie, verplaatsCategorie, voegCategorieToe, zetCategorieActief,
+} from "@/kern/logboek-categorieen";
 import {
   archiveer, herstel, maakVerwijderingOngedaan, verwijderLogboekitem, wijzigArchieftermijn, wijzigStatus,
 } from "@/kern/logboek-verwerking";
@@ -105,15 +112,6 @@ export async function kiesBedrijf(fd: FormData) {
 }
 
 /* ---------- Bedrijfsinstellingen ---------- */
-
-export async function bewaarBedrijfsnaam(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
-  try {
-    const ctx = await contextVoorActie(fd);
-    await wijzigBedrijfsnaam(ctx, tekst(fd, "naam"));
-  } catch (e) { return { fout: foutBoodschap(e) }; }
-  revalidatePath("/", "layout");
-  return { ok: "Bedrijfsnaam bewaard." };
-}
 
 export async function voegToegangToe(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   try {
@@ -302,4 +300,123 @@ export async function bewaarArchieftermijn(_: ActieStaat | null, fd: FormData): 
   revalidatePath("/logboek");
   revalidatePath("/logboek/instellingen");
   return { ok: "Archieftermijn bewaard." };
+}
+
+/* ---------- Logboekcategorieën (stap 5) ---------- */
+
+async function categorieHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>) => Promise<unknown>, ok: string): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/logboek/instellingen");
+  revalidatePath("/logboek");
+  revalidatePath("/");
+  return { ok };
+}
+
+export async function voegCategorieToeActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return categorieHandeling(fd, (ctx) => voegCategorieToe(ctx, tekst(fd, "naam")), "Categorie toegevoegd.");
+}
+
+export async function hernoemCategorieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return categorieHandeling(fd, (ctx) => hernoemCategorie(ctx, tekst(fd, "code"), tekst(fd, "naam")), "Naam bewaard.");
+}
+
+export async function zetCategorieActiefActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const aan = tekst(fd, "actief") === "ja";
+  return categorieHandeling(fd, (ctx) => zetCategorieActief(ctx, tekst(fd, "code"), aan), aan ? "Ingeschakeld." : "Uitgeschakeld.");
+}
+
+export async function verplaatsCategorieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const richting = tekst(fd, "richting") === "op" ? "op" : "neer";
+  return categorieHandeling(fd, (ctx) => verplaatsCategorie(ctx, tekst(fd, "code"), richting), "Volgorde gewijzigd.");
+}
+
+/* ---------- Bedrijfsprofiel deel I (stap 5) ---------- */
+
+async function profielHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>) => Promise<unknown>, ok: string, layout = false): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  // Het profiel wordt op meerdere plaatsen getoond (overzicht, personen, kopbalk): alles verversen.
+  revalidatePath(layout ? "/" : "/bedrijfsprofiel", "layout");
+  return { ok };
+}
+
+export async function bewaarIdentiteit(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const v = (k: string) => tekst(fd, k);
+  return profielHandeling(fd, (ctx) => wijzigIdentiteit(ctx, {
+    naam: v("naam"), vennootschapsvorm: v("vennootschapsvorm") === "andere" ? v("vennootschapsvormAndere") : v("vennootschapsvorm"),
+    ondernemingsnummer: v("ondernemingsnummer"), activiteiten: v("activiteiten"),
+    adresStraat: v("adresStraat"), adresPostcode: v("adresPostcode"), adresGemeente: v("adresGemeente"), adresLand: v("adresLand"),
+    telefoon: v("telefoon"), email: v("email"), website: v("website"),
+  }), "Bedrijfsgegevens bewaard.", true);
+}
+
+export async function voegNaceToeActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => voegNaceToe(ctx, {
+    code: tekst(fd, "code"), omschrijving: tekst(fd, "omschrijving"), hoofdactiviteit: tekst(fd, "hoofdactiviteit") === "ja",
+  }), "NACE-code toegevoegd.");
+}
+
+export async function hoofdactiviteitActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => maakHoofdactiviteit(ctx, tekst(fd, "naceId")), "Hoofdactiviteit gewijzigd.");
+}
+
+export async function beeindigNaceActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => beeindigNace(ctx, tekst(fd, "naceId")), "NACE-code beëindigd. Ze blijft in de historiek.");
+}
+
+const eenheidUit = (fd: FormData) => ({
+  soort: tekst(fd, "soort"), naam: tekst(fd, "naam"), bovenliggendeId: tekst(fd, "bovenliggendeId"),
+  adresStraat: tekst(fd, "adresStraat"), adresPostcode: tekst(fd, "adresPostcode"), adresGemeente: tekst(fd, "adresGemeente"),
+  opmerking: tekst(fd, "opmerking"),
+});
+
+export async function maakEenheidActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => maakEenheid(ctx, eenheidUit(fd)), "Toegevoegd.");
+}
+
+export async function wijzigEenheidActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigEenheid(ctx, tekst(fd, "eenheidId"), eenheidUit(fd)), "Bewaard.");
+}
+
+export async function hefEenheidOpActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const op = tekst(fd, "opheffen") === "ja";
+  return profielHandeling(fd, (ctx) => hefEenheidOp(ctx, tekst(fd, "eenheidId"), op), op ? "Opgeheven." : "Heropend.");
+}
+
+const persoonUit = (fd: FormData) => ({
+  voornaam: tekst(fd, "voornaam"), achternaam: tekst(fd, "achternaam"), functie: tekst(fd, "functie"),
+  email: tekst(fd, "email"), telefoon: tekst(fd, "telefoon"), gebruikerId: tekst(fd, "gebruikerId"),
+});
+
+export async function maakPersoonActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let id = "";
+  const r = await profielHandeling(fd, async (ctx) => { id = await maakPersoon(ctx, persoonUit(fd)); }, "Persoon toegevoegd.");
+  if (r.fout) return r;
+  redirect(`/bedrijfsprofiel/personen/${id}`);
+}
+
+export async function wijzigPersoonActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigPersoon(ctx, tekst(fd, "persoonId"), persoonUit(fd)), "Bewaard.");
+}
+
+export async function zetPersoonActiefActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const actief = tekst(fd, "actief") === "ja";
+  return profielHandeling(fd, (ctx) => zetPersoonActief(ctx, tekst(fd, "persoonId"), actief),
+    actief ? "Opnieuw actief." : "Niet meer actief. De persoon en de historiek blijven bewaard.");
+}
+
+export async function kenRolToeActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => kenRolToe(ctx, {
+    persoonId: tekst(fd, "persoonId"), rol: tekst(fd, "rol"), omschrijving: tekst(fd, "omschrijving"),
+    eenheidId: tekst(fd, "eenheidId"), van: tekst(fd, "van"),
+  }), "Rol toegekend.");
+}
+
+export async function beeindigRolActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => beeindigRol(ctx, tekst(fd, "toewijzingId"), tekst(fd, "tot")), "Rol beëindigd. Ze blijft in de historiek.");
 }

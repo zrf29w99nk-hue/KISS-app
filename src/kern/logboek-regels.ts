@@ -12,18 +12,11 @@ export const MAX_BIJLAGEN = 10;
 export const MAX_BIJLAGEN_SAMEN = 100 * 1024 * 1024;
 
 /**
- * VOORSTEL: standaardcategorieën. In stap 4 worden ze per bedrijf instelbaar
- * (hoofdstukinstellingen). De code wordt bewaard, de naam is enkel weergave.
+ * Een categorie uit de categorielijst van het bedrijf (stap 5: per bedrijf
+ * beheerd in de logboekinstellingen, tabel logboek_categorie). Het item
+ * bewaart de vaste code; de naam is enkel weergave.
  */
-export const CATEGORIEEN = [
-  { code: "vaststelling", naam: "Vaststelling" },
-  { code: "suggestie", naam: "Suggestie" },
-  { code: "incident", naam: "Incident of ongeval" },
-  { code: "melding", naam: "Melding" },
-  { code: "vraag", naam: "Vraag" },
-  { code: "agendapunt", naam: "Agendapunt" },
-  { code: "andere", naam: "Andere" },
-] as const;
+export interface Categorie { code: string; naam: string; actief: boolean }
 
 export const STATUS_NAMEN: Record<string, string> = {
   nieuw: "Nieuw",
@@ -31,9 +24,10 @@ export const STATUS_NAMEN: Record<string, string> = {
   verwerkt: "Verwerkt",
 };
 
-export function categorieNaam(code: string | null): string {
+/** Naam van een categorie in de lijst van het bedrijf; de code zelf als ze (onverwacht) ontbreekt. */
+export function categorieNaam(code: string | null, lijst: readonly Pick<Categorie, "code" | "naam">[]): string {
   if (!code) return "";
-  return CATEGORIEEN.find((c) => c.code === code)?.naam ?? code;
+  return lijst.find((c) => c.code === code)?.naam ?? code;
 }
 
 /** Leesbaar nummer, bv. LB-2026-0042. */
@@ -59,7 +53,8 @@ export function controleerInvoer(invoer: LogboekInvoer): GecontroleerdeInvoer {
   const tekst = (invoer.tekst ?? "").replace(/\r\n/g, "\n").trim() || null;
   if (tekst && tekst.length > MAX_TEKST) throw new KisFout(`De tekst is te lang (maximaal ${MAX_TEKST} tekens).`);
   const categorie = (invoer.categorie ?? "").trim() || null;
-  if (categorie && !CATEGORIEEN.some((c) => c.code === categorie)) throw new KisFout("Onbekende categorie.");
+  // Of de categorie bestaat en actief is, controleert de databank (lijst per bedrijf).
+  if (categorie && !/^[a-z0-9_]{1,40}$/.test(categorie)) throw new KisFout("Onbekende categorie.");
   return { titel, tekst, categorie, vertrouwelijk: invoer.vertrouwelijk === true };
 }
 

@@ -81,6 +81,9 @@ export function vertaalDatabankfout(e: unknown): never {
   if (tekstFout.includes("KIS_LOGBOEK_GEKOPPELD")) {
     throw new KisFout("Dit logboekitem is gekoppeld aan een ander onderdeel en kan niet verwijderd worden. Archiveer het eventueel.");
   }
+  if (tekstFout.includes("KIS_CATEGORIE_ONGELDIG")) {
+    throw new KisFout("Deze categorie bestaat niet (meer) of is uitgeschakeld. Kies een andere categorie.");
+  }
   if (tekstFout.includes("KIS_LOGBOEK_GEARCHIVEERD")) {
     throw new KisFout("Dit logboekitem is gearchiveerd. Herstel het eerst.");
   }

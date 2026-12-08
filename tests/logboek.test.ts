@@ -28,7 +28,7 @@ describe("invoercontrole logboek", () => {
   });
 
   it("weigert onbekende categorieën en te lange titels", () => {
-    expect(() => controleerInvoer({ titel: "x", categorie: "verzonnen" })).toThrow(KisFout);
+    expect(() => controleerInvoer({ titel: "x", categorie: "Verzonnen categorie!" })).toThrow(KisFout);
     expect(() => controleerInvoer({ titel: "x".repeat(201) })).toThrow(/te lang/);
     expect(controleerInvoer({ titel: "x", categorie: "suggestie" }).categorie).toBe("suggestie");
   });
