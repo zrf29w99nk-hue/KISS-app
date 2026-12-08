@@ -45,3 +45,4 @@ input, select { font: inherit; padding: .45rem .55rem; border: 1px solid var(--r
 .bedrijfslijst button:hover { border-color: var(--blauw); }
 .aanmeldvak { max-width: 420px; }
 .uitleg { color: #5b6570; font-size: .9rem; }
+.logdetails { margin: .25rem 0 0; padding-left: 1rem; font-size: .85rem; }

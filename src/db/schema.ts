@@ -13,7 +13,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  boolean, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+  bigint, boolean, foreignKey, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 /* ---------- Accounts (tabellen zoals Better Auth ze verwacht) ---------- */
@@ -112,3 +112,84 @@ export const bedrijfModule = pgTable("bedrijf_module", {
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
   gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
 }, (t) => [primaryKey({ columns: [t.bedrijfId, t.moduleSlug] })]);
+
+/* ---------- Stap 2: technisch activiteitenlog ---------- */
+
+/**
+ * Technisch activiteitenlog: wie wijzigde wat, wanneer, op veldniveau.
+ * Enkel voor bedrijfsadmins en consultants met beheerrecht. Dit is géén
+ * inhoudelijk logboek (dat volgt in stap 3).
+ *
+ * De rijen worden uitsluitend door databanktriggers geschreven (migratie
+ * 0003). De app kan het log lezen, maar niet schrijven, wijzigen of wissen.
+ * Bewust zonder verwijzende sleutels: het log moet alles overleven.
+ */
+export const activiteitLog = pgTable("activiteit_log", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  tijdstip: timestamp("tijdstip", { withTimezone: true }).notNull().defaultNow(),
+  /** Leeg voor wijzigingen aan accounts (niet bedrijfsgebonden). */
+  bedrijfId: uuid("bedrijf_id"),
+  /** Wie de wijziging deed. Leeg = systeem (bv. migratie of onderhoudsscript). */
+  gebruikerId: text("gebruiker_id"),
+  tabel: text("tabel").notNull(),
+  objectId: text("object_id"),
+  /** toegevoegd, gewijzigd, verwijderd of een specifieke gebeurtenis (wachtwoord_gewijzigd). */
+  handeling: text("handeling").notNull(),
+  /** Per gewijzigd veld: { oud, nieuw }. Geheime velden worden nooit gelogd. */
+  wijzigingen: jsonb("wijzigingen").notNull().default({}),
+}, (t) => [
+  index("activiteit_log_bedrijf_idx").on(t.bedrijfId, t.id),
+]);
+
+/* ---------- Stap 2: bestanden ---------- */
+
+/**
+ * Een opgeladen bestand. Eén keer opgeslagen; logboekitems, dossiers en
+ * documenten verwijzen ernaar via bestand_gebruik, ze kopiëren het niet.
+ * De inhoud (sleutel, grootte, controlegetal) is onveranderlijk.
+ */
+export const bestand = pgTable("bestand", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** Plaats in de opslag, door de server gekozen. Bevat nooit de oorspronkelijke naam. */
+  opslagSleutel: text("opslag_sleutel").notNull().unique(),
+  naam: text("naam").notNull(),
+  mimeType: text("mime_type").notNull(),
+  grootte: bigint("grootte", { mode: "number" }).notNull(),
+  /** SHA-256 van de inhoud, om beschadiging of manipulatie te kunnen vaststellen. */
+  sha256: text("sha256").notNull(),
+  opgeladenOp: timestamp("opgeladen_op", { withTimezone: true }).notNull().defaultNow(),
+  opgeladenDoor: text("opgeladen_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  /** Verwijderd via de gewone functie: enkel gemarkeerd, het bestand blijft bestaan. */
+  verwijderdOp: timestamp("verwijderd_op", { withTimezone: true }),
+  verwijderdDoor: text("verwijderd_door").references(() => user.id, { onDelete: "restrict" }),
+  /** Voor later bewaarbeheer: tijdstip waarop de inhoud fysiek werd gewist. Nu nooit gezet. */
+  fysiekVerwijderdOp: timestamp("fysiek_verwijderd_op", { withTimezone: true }),
+}, (t) => [
+  unique("bestand_id_bedrijf").on(t.id, t.bedrijfId),
+  index("bestand_bedrijf_idx").on(t.bedrijfId, t.opgeladenOp),
+]);
+
+/**
+ * Welk onderdeel gebruikt welk bestand. Zolang een actief gebruik met
+ * te_bewaren bestaat, mag het bestand niet verwijderd worden. Een gebruik
+ * beëindigen markeert enkel (historiek blijft).
+ */
+export const bestandGebruik = pgTable("bestand_gebruik", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  bestandId: uuid("bestand_id").notNull(),
+  /** Soort onderdeel, bv. "logboekitem", "melding", "document". */
+  eigenaarType: text("eigenaar_type").notNull(),
+  eigenaarId: text("eigenaar_id").notNull(),
+  teBewaren: boolean("te_bewaren").notNull().default(true),
+  sinds: timestamp("sinds", { withTimezone: true }).notNull().defaultNow(),
+  toegevoegdDoor: text("toegevoegd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  beeindigdOp: timestamp("beeindigd_op", { withTimezone: true }),
+  beeindigdDoor: text("beeindigd_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  // Bestand en gebruik horen altijd bij hetzelfde bedrijf.
+  foreignKey({ name: "bestand_gebruik_bestand_fk", columns: [t.bestandId, t.bedrijfId], foreignColumns: [bestand.id, bestand.bedrijfId] }).onDelete("restrict"),
+  uniqueIndex("bestand_gebruik_een_actief").on(t.bestandId, t.eigenaarType, t.eigenaarId).where(sql`${t.beeindigdOp} is null`),
+  index("bestand_gebruik_eigenaar_idx").on(t.bedrijfId, t.eigenaarType, t.eigenaarId),
+]);

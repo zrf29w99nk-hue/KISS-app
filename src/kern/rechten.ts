@@ -22,14 +22,24 @@ export const RECHTEN = [
   "logboek.invoeren",
   /** Logboekitems verwerken, aanvullen en koppelen (gebruikt vanaf stap 4). */
   "logboek.verwerken",
+  /** Technisch activiteitenlog bekijken (wie wijzigde wat). */
+  "bedrijf.activiteitenlog",
+  /** Bestanden opladen (bij logboekitems, dossiers, documenten). */
+  "bestanden.opladen",
+  /**
+   * Alle bestanden van het bedrijf openen, ook die van anderen en verwijderde.
+   * Zonder dit recht open je enkel je eigen bestanden; vanaf de volgende
+   * hoofdstukken komt daar bij: bestanden van onderdelen die je mag zien.
+   */
+  "bestanden.alle_lezen",
 ] as const;
 export type Recht = (typeof RECHTEN)[number];
 
 const ROL_RECHTEN: Record<Rol, readonly Recht[]> = {
   bedrijfsadmin: RECHTEN,
   consultant: RECHTEN,
-  preventiemedewerker: ["logboek.invoeren", "logboek.verwerken"],
-  gebruiker: ["logboek.invoeren"],
+  preventiemedewerker: ["logboek.invoeren", "logboek.verwerken", "bestanden.opladen", "bestanden.alle_lezen"],
+  gebruiker: ["logboek.invoeren", "bestanden.opladen"],
 };
 
 export const ROL_NAMEN: Record<Rol, string> = {
@@ -40,10 +50,10 @@ export const ROL_NAMEN: Record<Rol, string> = {
 };
 
 export const ROL_UITLEG: Record<Rol, string> = {
-  bedrijfsadmin: "Alles binnen dit bedrijf, ook instellingen en gebruikers.",
+  bedrijfsadmin: "Alles binnen dit bedrijf, ook instellingen, gebruikers en het technisch activiteitenlog.",
   consultant: "Zoals bedrijfsadmin, voor een externe consultant met expliciete toegang tot dit bedrijf.",
-  preventiemedewerker: "Logboek invoeren en verwerken. Geen bedrijfsinstellingen.",
-  gebruiker: "Logboekitems invoeren. Geen bedrijfsinstellingen.",
+  preventiemedewerker: "Logboek invoeren en verwerken, alle bestanden van het bedrijf openen. Geen bedrijfsinstellingen.",
+  gebruiker: "Logboekitems invoeren en bestanden opladen. Opent enkel eigen bestanden. Geen bedrijfsinstellingen.",
 };
 
 export function isRol(waarde: unknown): waarde is Rol {

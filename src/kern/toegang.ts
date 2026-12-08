@@ -9,7 +9,7 @@
  */
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
-import { getDb, metBedrijf, metGebruiker, metPlatform } from "@/db";
+import { getDb, metBedrijf, metGebruiker, metPlatform, metUitvoerder } from "@/db";
 import { account, bedrijf, bedrijfModule, toegang, user } from "@/db/schema";
 import { MODULES, vindModule } from "@/modules/registry";
 import { heeftRecht, isBeheerrol, isRol, rechtenVan, type Recht, type Rol } from "./rechten";
@@ -147,7 +147,7 @@ export function maakTijdelijkWachtwoord(): string {
  * Zoekt een account op e-mailadres, of maakt er een aan met een tijdelijk
  * wachtwoord dat bij de eerste aanmelding gewijzigd moet worden.
  */
-async function zoekOfMaakAccount(email: string, naam: string | undefined) {
+async function zoekOfMaakAccount(uitvoerderId: string, email: string, naam: string | undefined) {
   const db = getDb();
   const [bestaand] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
   if (bestaand) return { gebruikerId: bestaand.id, tijdelijkWachtwoord: undefined as string | undefined };
@@ -156,7 +156,7 @@ async function zoekOfMaakAccount(email: string, naam: string | undefined) {
   const tijdelijkWachtwoord = maakTijdelijkWachtwoord();
   const hash = await hashPassword(tijdelijkWachtwoord);
   const id = crypto.randomUUID();
-  await db.transaction(async (tx) => {
+  await metUitvoerder(uitvoerderId, async (tx) => {
     await tx.insert(user).values({ id, name: n, email, wachtwoordWijzigen: true });
     await tx.insert(account).values({ id: crypto.randomUUID(), accountId: id, providerId: "credential", userId: id, password: hash });
   });
@@ -173,7 +173,7 @@ export async function kenToegangToe(ctx: BedrijfsContext, invoer: NieuweToegang)
   vereisRecht(ctx, "bedrijf.toegang_beheren");
   if (!isRol(invoer.rol)) throw new KisFout("Kies een geldige rol.");
   const email = geldigEmail(invoer.email);
-  const { gebruikerId, tijdelijkWachtwoord } = await zoekOfMaakAccount(email, invoer.naam);
+  const { gebruikerId, tijdelijkWachtwoord } = await zoekOfMaakAccount(ctx.gebruiker.id, email, invoer.naam);
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const [actief] = await tx.select({ id: toegang.id }).from(toegang)
       .where(and(eq(toegang.bedrijfId, ctx.bedrijf.id), eq(toegang.gebruikerId, gebruikerId), isNull(toegang.ingetrokkenOp)));
@@ -256,7 +256,7 @@ export async function maakBedrijf(gebruikerId: string, invoer: { naam: string; b
     throw new KisFout("De eerste beheerder moet bedrijfsadmin of consultant zijn.");
   }
   const email = geldigEmail(invoer.beheerder.email);
-  const { gebruikerId: beheerderId, tijdelijkWachtwoord } = await zoekOfMaakAccount(email, invoer.beheerder.naam);
+  const { gebruikerId: beheerderId, tijdelijkWachtwoord } = await zoekOfMaakAccount(gebruikerId, email, invoer.beheerder.naam);
   const bedrijfId = await metPlatform(gebruikerId, async (tx) => {
     const [b] = await tx.insert(bedrijf).values({ naam, aangemaaktDoor: gebruikerId, gewijzigdDoor: gebruikerId }).returning({ id: bedrijf.id });
     await tx.insert(toegang).values({ bedrijfId: b.id, gebruikerId: beheerderId, rol: invoer.beheerder.rol, toegekendDoor: gebruikerId });

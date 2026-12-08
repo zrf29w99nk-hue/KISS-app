@@ -15,7 +15,7 @@ export async function bereidDatabankVoor() {
   process.env.DATABASE_URL = TEST_URL;
   const c = postgres(TEST_URL, { max: 1, onnotice: () => {} });
   await migrate(drizzle(c), { migrationsFolder: "drizzle" });
-  await c`truncate bedrijf_module, toegang, bedrijf, auth_session, auth_account, auth_verification, auth_user cascade`;
+  await c`truncate activiteit_log, bestand_gebruik, bestand, bedrijf_module, toegang, bedrijf, auth_session, auth_account, auth_verification, auth_user cascade`;
   return c;
 }
 

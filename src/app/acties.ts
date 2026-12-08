@@ -4,15 +4,16 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { refresh, revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, metUitvoerder } from "@/db";
 import { user } from "@/db/schema";
 import { getAuth, MIN_WACHTWOORD } from "@/kern/auth";
 import {
   BEDRIJF_COOKIE, contextVoorActie, foutBoodschap, huidigeGebruiker, leesSessie, leesSessieVers,
 } from "@/kern/sessie";
 import {
-  kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, wijzigBedrijfsnaam, wijzigRol, zetModule,
+  kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, vereisRecht, wijzigBedrijfsnaam, wijzigRol, zetModule,
 } from "@/kern/toegang";
+import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand } from "@/kern/bestanden";
 
 export interface ActieStaat {
   fout?: string;
@@ -78,7 +79,8 @@ export async function wijzigWachtwoord(_: ActieStaat | null, fd: FormData): Prom
   } catch {
     return { fout: "Wijzigen mislukt. Controleer je huidige wachtwoord." };
   }
-  await getDb().update(user).set({ wachtwoordWijzigen: false, updatedAt: new Date() }).where(eq(user.id, g.id));
+  await metUitvoerder(g.id, (tx) =>
+    tx.update(user).set({ wachtwoordWijzigen: false, updatedAt: new Date() }).where(eq(user.id, g.id)));
   vergeetSchermen();
   redirect("/kies-bedrijf");
 }
@@ -162,5 +164,40 @@ export async function bewaarModule(_: ActieStaat | null, fd: FormData): Promise<
     await zetModule(g.id, tekst(fd, "bedrijfId"), tekst(fd, "module"), tekst(fd, "actief") === "aan");
   } catch (e) { return { fout: foutBoodschap(e) }; }
   revalidatePath("/beheer");
+  return { ok: "Bewaard." };
+}
+
+/* ---------- Bestanden (testpagina stap 2) ---------- */
+
+export async function laadOp(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    const f = fd.get("bestand");
+    if (!(f instanceof File) || f.size === 0) return { fout: "Kies een bestand." };
+    await laadBestandOp(ctx, { naam: f.name, inhoud: new Uint8Array(await f.arrayBuffer()) });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/instellingen/bestanden");
+  return { ok: "Bestand opgeladen." };
+}
+
+export async function verwijderBestandActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await verwijderBestand(ctx, tekst(fd, "bestandId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/instellingen/bestanden");
+  return { ok: "Bestand verwijderd (gemarkeerd; de inhoud blijft bewaard)." };
+}
+
+/** Enkel voor de testpagina: doet alsof een dossier het bestand gebruikt. */
+export async function wisselTestgebruik(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    vereisRecht(ctx, "bedrijf.instellingen");
+    const gebruikId = tekst(fd, "gebruikId");
+    if (gebruikId) await beeindigGebruik(ctx, gebruikId);
+    else await registreerGebruik(ctx, tekst(fd, "bestandId"), "test", "testpagina");
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/instellingen/bestanden");
   return { ok: "Bewaard." };
 }

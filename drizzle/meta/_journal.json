@@ -15,6 +15,20 @@
       "when": 1796738458154,
       "tag": "0001_rijbeveiliging",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796748181735,
+      "tag": "0002_log_en_bestanden",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796748182314,
+      "tag": "0003_log_en_bestanden_beveiliging",
+      "breakpoints": true
     }
   ]
 }

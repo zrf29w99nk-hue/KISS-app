@@ -2,9 +2,9 @@
 
 Webapplicatie voor het organiseren en opvolgen van het preventiebeleid van Belgische bedrijven.
 
-**Status: stap 1, bedrijven, accounts en toegang.** Aanmelden, bedrijfskeuze, gebruikers en toegang per bedrijf en modules per bedrijf werken. De hoofdstukken zelf zijn nog niet gebouwd. Enkel testgegevens invoeren.
+**Status: stap 2, technisch activiteitenlog en bestandsopslag.** Aanmelden, bedrijfskeuze, gebruikers en toegang per bedrijf, modules per bedrijf, een technisch activiteitenlog voor beheerders en privé bestandsopslag per bedrijf werken. De hoofdstukken zelf zijn nog niet gebouwd. Enkel testgegevens invoeren.
 
-Werking en keuzes van stap 1: zie `docs/stap-1-bedrijven-en-toegang.md`.
+Werking en keuzes: `docs/stap-1-bedrijven-en-toegang.md` en `docs/stap-2-activiteitenlog-en-bestanden.md`.
 
 Ontwerpkeuzes en bouwvolgorde: zie `03_Functioneel_ontwerp/KIS_Fundament_en_bouwvolgorde_2026-12-08_v0.1.md` in de projectmap.
 
@@ -19,7 +19,7 @@ Ontwerpkeuzes en bouwvolgorde: zie `03_Functioneel_ontwerp/KIS_Fundament_en_bouw
 | Map | Inhoud |
 |---|---|
 | `src/modules/registry.ts` | Centrale lijst van hoofdstukken (fase, status, basismodule) |
-| `src/kern/` | Gedeelde kern: inloggen (`auth.ts`), rollen en rechten (`rechten.ts`), toegangslaag (`toegang.ts`), sessie en actief bedrijf (`sessie.ts`) |
+| `src/kern/` | Gedeelde kern: inloggen (`auth.ts`), rollen en rechten (`rechten.ts`), toegangslaag (`toegang.ts`), sessie en actief bedrijf (`sessie.ts`), activiteitenlog (`activiteitenlog.ts`), bestanden (`bestanden.ts`, `opslag.ts`) |
 | `drizzle/` | Genummerde databankmigraties, inclusief rijbeveiliging |
 | `scripts/` | Migraties uitvoeren en een KIS-beheerder aanmaken |
 | `src/app/` | Schermen en serverroutes |
@@ -39,3 +39,4 @@ npm run dev                  # http://localhost:3000
 Controles: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 De databanktests draaien enkel met `TEST_DATABASE_URL` naar een aparte, wegwerpbare testdatabank (ze maken die leeg). Zet die nooit op je werkdatabank.
 Technische gezondheidscontrole: `/api/gezondheid`.
+Opgeladen bestanden komen lokaal in `opslag/` (of de map in `KIS_OPSLAG_MAP`). Die map staat niet in git: neem ze mee in je back-ups.
