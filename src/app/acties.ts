@@ -1,0 +1,166 @@
+"use server";
+
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { refresh, revalidatePath } from "next/cache";
+import { eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import { user } from "@/db/schema";
+import { getAuth, MIN_WACHTWOORD } from "@/kern/auth";
+import {
+  BEDRIJF_COOKIE, contextVoorActie, foutBoodschap, huidigeGebruiker, leesSessie, leesSessieVers,
+} from "@/kern/sessie";
+import {
+  kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, wijzigBedrijfsnaam, wijzigRol, zetModule,
+} from "@/kern/toegang";
+
+export interface ActieStaat {
+  fout?: string;
+  ok?: string;
+  /** Eenmalig getoond tijdelijk wachtwoord voor een nieuw account. */
+  nieuwAccount?: { email: string; wachtwoord: string };
+}
+
+/**
+ * Wist alle eerder getoonde schermen in de browser. Nodig na aanmelden,
+ * afmelden, wachtwoordwijziging en bedrijfswissel: anders kan de browser een
+ * scherm uit de vorige toestand (of van het vorige bedrijf) opnieuw tonen.
+ */
+function vergeetSchermen() {
+  revalidatePath("/", "layout");
+  refresh();
+}
+
+const tekst = (fd: FormData, veld: string) => String(fd.get(veld) ?? "");
+
+/* ---------- Aanmelden en afmelden ---------- */
+
+export async function meldAan(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let moetWijzigen = false;
+  try {
+    const r = await getAuth().api.signInEmail({
+      body: { email: tekst(fd, "email").trim().toLowerCase(), password: tekst(fd, "wachtwoord") },
+      headers: await headers(),
+    });
+    const [u] = await getDb().select({ w: user.wachtwoordWijzigen, b: user.geblokkeerd }).from(user).where(eq(user.id, r.user.id));
+    if (u?.b) {
+      await getAuth().api.revokeSessions({ headers: await headers() }).catch(() => {});
+      return { fout: "Aanmelden mislukt. Controleer je e-mailadres en wachtwoord." };
+    }
+    moetWijzigen = !!u?.w;
+  } catch {
+    // Bewust dezelfde boodschap voor onbekend e-mailadres en fout wachtwoord.
+    return { fout: "Aanmelden mislukt. Controleer je e-mailadres en wachtwoord." };
+  }
+  vergeetSchermen();
+  // Rechtstreeks naar de juiste pagina, zonder tussenstap die de browser kan onthouden.
+  redirect(moetWijzigen ? "/account/wachtwoord" : "/kies-bedrijf");
+}
+
+export async function meldAf() {
+  await getAuth().api.signOut({ headers: await headers() });
+  (await cookies()).delete(BEDRIJF_COOKIE);
+  vergeetSchermen();
+  redirect("/inloggen");
+}
+
+export async function wijzigWachtwoord(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const g = await leesSessieVers();
+  if (!g) redirect("/inloggen");
+  const nieuw = tekst(fd, "nieuw");
+  if (nieuw.length < MIN_WACHTWOORD) return { fout: `Kies een wachtwoord van minstens ${MIN_WACHTWOORD} tekens.` };
+  if (nieuw !== tekst(fd, "herhaal")) return { fout: "De twee nieuwe wachtwoorden zijn niet gelijk." };
+  try {
+    await getAuth().api.changePassword({
+      body: { currentPassword: tekst(fd, "huidig"), newPassword: nieuw, revokeOtherSessions: true },
+      headers: await headers(),
+    });
+  } catch {
+    return { fout: "Wijzigen mislukt. Controleer je huidige wachtwoord." };
+  }
+  await getDb().update(user).set({ wachtwoordWijzigen: false, updatedAt: new Date() }).where(eq(user.id, g.id));
+  vergeetSchermen();
+  redirect("/kies-bedrijf");
+}
+
+/* ---------- Bedrijfskeuze ---------- */
+
+export async function kiesBedrijf(fd: FormData) {
+  const g = await huidigeGebruiker();
+  const ctx = await laadBedrijfsContext(g, tekst(fd, "bedrijfId"));
+  if (!ctx) redirect("/kies-bedrijf?fout=geen-toegang");
+  (await cookies()).set(BEDRIJF_COOKIE, ctx.bedrijf.id, {
+    httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/",
+  });
+  vergeetSchermen();
+  redirect("/");
+}
+
+/* ---------- Bedrijfsinstellingen ---------- */
+
+export async function bewaarBedrijfsnaam(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await wijzigBedrijfsnaam(ctx, tekst(fd, "naam"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/", "layout");
+  return { ok: "Bedrijfsnaam bewaard." };
+}
+
+export async function voegToegangToe(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    const email = tekst(fd, "email");
+    const r = await kenToegangToe(ctx, { email, naam: tekst(fd, "naam"), rol: tekst(fd, "rol") });
+    revalidatePath("/instellingen");
+    return r.tijdelijkWachtwoord
+      ? { ok: "Nieuw account aangemaakt en toegang gegeven.", nieuwAccount: { email: email.trim().toLowerCase(), wachtwoord: r.tijdelijkWachtwoord } }
+      : { ok: "Toegang gegeven aan een bestaand account." };
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+}
+
+export async function bewaarRol(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await wijzigRol(ctx, tekst(fd, "toegangId"), tekst(fd, "rol"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/instellingen");
+  return { ok: "Rol gewijzigd." };
+}
+
+export async function intrekken(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await trekToegangIn(ctx, tekst(fd, "toegangId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/instellingen");
+  return { ok: "Toegang ingetrokken." };
+}
+
+/* ---------- KIS-beheer ---------- */
+
+export async function nieuwBedrijf(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const g = await leesSessie();
+  if (!g) redirect("/inloggen");
+  try {
+    const email = tekst(fd, "email");
+    const r = await maakBedrijf(g.id, {
+      naam: tekst(fd, "bedrijfsnaam"),
+      beheerder: { email, naam: tekst(fd, "naam"), rol: tekst(fd, "rol") },
+    });
+    revalidatePath("/beheer");
+    return r.tijdelijkWachtwoord
+      ? { ok: "Bedrijf aangemaakt, met een nieuw account als eerste beheerder.", nieuwAccount: { email: email.trim().toLowerCase(), wachtwoord: r.tijdelijkWachtwoord } }
+      : { ok: "Bedrijf aangemaakt. Het bestaande account is eerste beheerder." };
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+}
+
+export async function bewaarModule(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const g = await leesSessie();
+  if (!g) redirect("/inloggen");
+  try {
+    await zetModule(g.id, tekst(fd, "bedrijfId"), tekst(fd, "module"), tekst(fd, "actief") === "aan");
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/beheer");
+  return { ok: "Bewaard." };
+}

@@ -1,25 +1,50 @@
 import Link from "next/link";
 import { MODULES, statusLabel } from "@/modules/registry";
+import { leesActiefBedrijf, leesSessie } from "@/kern/sessie";
+import { actieveModules } from "@/kern/toegang";
+import { heeftRecht } from "@/kern/rechten";
 
-export function Navigatie() {
-  const fase1 = MODULES.filter((m) => m.fase === 1);
+/**
+ * Navigatie. Toont enkel wat bruikbaar is; de echte controle gebeurt telkens
+ * opnieuw op de server bij het openen van een pagina.
+ */
+export async function Navigatie() {
+  const g = await leesSessie();
+  if (!g) return <nav className="nav" aria-label="Hoofdstukken" />;
+  const ctx = await leesActiefBedrijf();
+  const modules = ctx ? await actieveModules(ctx) : new Set<string>();
+  const fase1 = MODULES.filter((m) => m.fase === 1 && modules.has(m.slug));
   const fase2 = MODULES.filter((m) => m.fase === 2);
   return (
     <nav className="nav" aria-label="Hoofdstukken">
-      <Link href="/" className="nav-item">Beginscherm</Link>
-      <p className="nav-kop">Hoofdstukken</p>
-      {fase1.map((m) => (
-        <Link key={m.slug} href={`/${m.slug}`} className="nav-item">
-          {m.naam}
-          {m.status !== "beschikbaar" && <span className="badge">{statusLabel(m.status)}</span>}
-        </Link>
-      ))}
-      <p className="nav-kop">Later beschikbaar</p>
-      {fase2.map((m) => (
-        <Link key={m.slug} href={`/${m.slug}`} className="nav-item nav-later">
-          {m.naam}
-        </Link>
-      ))}
+      {ctx && (
+        <>
+          <Link href="/" className="nav-item">Beginscherm</Link>
+          <p className="nav-kop">Hoofdstukken</p>
+          {fase1.map((m) => (
+            <Link key={m.slug} href={`/${m.slug}`} className="nav-item">
+              {m.naam}
+              {m.status !== "beschikbaar" && <span className="badge">{statusLabel(m.status)}</span>}
+            </Link>
+          ))}
+          <p className="nav-kop">Later beschikbaar</p>
+          {fase2.map((m) => (
+            <span key={m.slug} className="nav-item nav-later">{m.naam}</span>
+          ))}
+          {heeftRecht(ctx.rol, "bedrijf.instellingen") && (
+            <>
+              <p className="nav-kop">Beheer</p>
+              <Link href="/instellingen" className="nav-item">Bedrijfsinstellingen</Link>
+            </>
+          )}
+        </>
+      )}
+      {g.kisBeheerder && (
+        <>
+          <p className="nav-kop">KIS-beheer</p>
+          <Link href="/beheer" className="nav-item">Bedrijven en abonnementen</Link>
+        </>
+      )}
     </nav>
   );
 }
