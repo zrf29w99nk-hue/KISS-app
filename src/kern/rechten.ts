@@ -37,10 +37,15 @@ export const RECHTEN = [
   /** Alle logboekitems aanvullen; vanaf stap 4 ook verwerken en koppelen. */
   "logboek.verwerken",
   /**
-   * Hoofdstukinstellingen van het logboek (archieftermijn, en vanaf stap 5 de categorielijst).
+   * Hoofdstukinstellingen van het logboek (archieftermijn).
    * BESLIST door Rob (2026-12-08): ook de preventiemedewerker mag dit.
    */
   "logboek.instellingen",
+  /**
+   * Categorielijst van het logboek beheren (stap 5).
+   * BESLIST door Rob (2026-12-08): enkel bedrijfsadmin en gemachtigde consultant.
+   */
+  "logboek.categorieen",
   /** Technisch activiteitenlog bekijken (wie wijzigde wat). */
   "bedrijf.activiteitenlog",
   /** Bestanden opladen (bij logboekitems, dossiers, documenten). */
@@ -71,7 +76,7 @@ export const ROL_NAMEN: Record<Rol, string> = {
 export const ROL_UITLEG: Record<Rol, string> = {
   bedrijfsadmin: "Alles binnen dit bedrijf, ook instellingen, gebruikers en het technisch activiteitenlog.",
   consultant: "Zoals bedrijfsadmin, voor een externe consultant met expliciete toegang tot dit bedrijf.",
-  preventiemedewerker: "Alle logboekitems zien (ook vertrouwelijke), aanvullen en verwerken, logboekinstellingen en -categorieën beheren, bedrijfsprofiel bekijken, alle bestanden van het bedrijf openen. Geen bedrijfsinstellingen.",
+  preventiemedewerker: "Alle logboekitems zien (ook vertrouwelijke), aanvullen en verwerken, archieftermijn van het logboek beheren, bedrijfsprofiel bekijken, alle bestanden van het bedrijf openen. Geen bedrijfsinstellingen.",
   gebruiker: "Logboekitems invoeren en bekijken (vertrouwelijke enkel de eigen), bestanden opladen, bedrijfsprofiel bekijken. Geen bedrijfsinstellingen.",
 };
 

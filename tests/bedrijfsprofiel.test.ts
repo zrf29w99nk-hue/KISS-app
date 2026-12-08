@@ -57,6 +57,7 @@ describe("profielregels zonder databank", () => {
     for (const rol of ROLLEN) {
       expect(heeftRecht(rol, "bedrijfsprofiel.lezen")).toBe(true);
       expect(heeftRecht(rol, "bedrijf.instellingen")).toBe(rol === "bedrijfsadmin" || rol === "consultant");
+      expect(heeftRecht(rol, "logboek.categorieen")).toBe(rol === "bedrijfsadmin" || rol === "consultant");
     }
   });
 
@@ -233,11 +234,12 @@ describe.skipIf(!metDatabank)("bedrijfsprofiel en categorieën (databank)", () =
     expect(lijst.every((x) => x.actief && x.standaard)).toBe(true);
   });
 
-  it("categoriebeheer: preventiemedewerker ja, gewone gebruiker nee; per bedrijf gescheiden", async () => {
+  it("categoriebeheer: enkel bedrijfsadmin (en consultant); per bedrijf gescheiden", async () => {
     await expect(voegCategorieToe(await ctx(gewoneA, A), "Milieu")).rejects.toThrow();
-    const code = await voegCategorieToe(await ctx(prevA, A), "Milieu");
+    await expect(voegCategorieToe(await ctx(prevA, A), "Milieu")).rejects.toThrow();
+    const code = await voegCategorieToe(await ctx(adminA, A), "Milieu");
     expect(code).toBe("milieu");
-    await expect(voegCategorieToe(await ctx(prevA, A), "milieu")).rejects.toThrow(/al een categorie/);
+    await expect(voegCategorieToe(await ctx(adminA, A), "milieu")).rejects.toThrow(/al een categorie/);
     expect((await categorieenVan(await ctx(adminB, B))).some((x) => x.code === "milieu")).toBe(false);
     // Bedrijf B kan de categorie van A niet gebruiken.
     await expect(maakLogboekitem(await ctx(adminB, B), { titel: "x", categorie: "milieu" })).rejects.toThrow(/categorie/);
@@ -245,8 +247,9 @@ describe.skipIf(!metDatabank)("bedrijfsprofiel en categorieën (databank)", () =
 
   it("uitgeschakelde categorie: niet meer te kiezen, bestaande items behouden ze", async () => {
     const prev = await ctx(prevA, A);
+    const admin = await ctx(adminA, A);
     const item = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Afval naast container", categorie: "milieu" });
-    await zetCategorieActief(prev, "milieu", false);
+    await zetCategorieActief(admin, "milieu", false);
     await expect(maakLogboekitem(await ctx(gewoneA, A), { titel: "Nieuw", categorie: "milieu" })).rejects.toThrow(/uitgeschakeld/);
     // Het bestaande item behoudt de categorie, ook bij een andere wijziging.
     await wijzigLogboekitem(prev, item.id, { titel: "Afval naast container (B-blok)", categorie: "milieu" });
@@ -257,11 +260,11 @@ describe.skipIf(!metDatabank)("bedrijfsprofiel en categorieën (databank)", () =
       await tx`set local role kis_app`;
       await tx`delete from logboek_categorie where code = 'milieu'`;
     })).rejects.toThrow();
-    await zetCategorieActief(prev, "milieu", true);
+    await zetCategorieActief(admin, "milieu", true);
   });
 
   it("hernoemen en volgorde wijzigen; de code blijft", async () => {
-    const prev = await ctx(prevA, A);
+    const prev = await ctx(adminA, A);
     await hernoemCategorie(prev, "suggestie", "Idee of suggestie");
     await verplaatsCategorie(prev, "suggestie", "op");
     const lijst = await categorieenVan(prev);

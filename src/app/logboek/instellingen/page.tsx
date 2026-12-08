@@ -18,6 +18,8 @@ export default async function LogboekInstellingen() {
   }
   const [inst, categorieen] = await Promise.all([logboekInstellingen(ctx), categorieenVan(ctx)]);
   const b = ctx.bedrijf.id;
+  // BESLIST door Rob (8/12/2026): categorieën beheert enkel de bedrijfsadmin of gemachtigde consultant.
+  const beheerCategorieen = heeftRecht(ctx.rol, "logboek.categorieen");
   return (
     <>
       <p><Link href="/logboek">← Logboek</Link></p>
@@ -45,6 +47,14 @@ export default async function LogboekInstellingen() {
         categorie is niet meer te kiezen, maar items die ze al hebben, behouden ze en blijven filterbaar. Een nieuwe naam geldt ook
         voor oudere items (het activiteitenlog bewaart de vorige naam). Maximaal {MAX_CATEGORIEEN} actieve categorieën.
       </p>
+      {!beheerCategorieen ? (
+        <>
+          <ul>
+            {categorieen.map((c) => <li key={c.code}>{c.naam}{!c.actief && <> <span className="badge badge-archief">Uitgeschakeld</span></>}</li>)}
+          </ul>
+          <p className="uitleg">Enkel een bedrijfsadmin of gemachtigde consultant kan de categorieën wijzigen.</p>
+        </>
+      ) : (<>
       <table className="tabel">
         <thead><tr><th>Naam</th><th>Soort</th><th>Status</th><th>Volgorde</th><th></th></tr></thead>
         <tbody>
@@ -91,6 +101,7 @@ export default async function LogboekInstellingen() {
         <input type="hidden" name="bedrijfId" value={b} />
         <input name="naam" required maxLength={40} placeholder="Bv. Milieu" aria-label="Naam van de nieuwe categorie" />
       </ActieFormulier>
+      </>)}
     </>
   );
 }

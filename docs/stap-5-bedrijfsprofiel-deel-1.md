@@ -1,6 +1,6 @@
 # Stap 5: bedrijfsprofiel deel I en logboekcategorieën
 
-Versie 0.1, 8 december 2026. Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt, **[TE VALIDEREN]** inhoudelijk of juridisch na te kijken.
+Versie 0.2, 8 december 2026 (antwoorden van Rob verwerkt). Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt, **[TE VALIDEREN]** inhoudelijk of juridisch na te kijken.
 
 Afbakening volgens het fundamentdocument (§3, stap 5): identiteit, NACE-codes, vestigingen, afdelingen, personen en roltoewijzingen. Klaar wanneer: één persoon met drie rollen één keer ingevoerd wordt en correct op drie plaatsen verschijnt. Dat is getest (databanktest en in de browser).
 
@@ -14,7 +14,7 @@ Niet in deze stap (deel II, stap 7): interne en externe preventieorganisatie als
 
 - **Overzicht** met bedrijfsgegevens, NACE-codes, vestigingen en afdelingen, en "Wie doet wat" (lopende rollen per groep).
 - **Bedrijfsgegevens:** naam, vennootschapsvorm (lijst of vrij), ondernemingsnummer, adres, telefoon, algemeen e-mailadres, website, korte omschrijving van de activiteiten. Alles optioneel behalve de naam. De bedrijfsnaam wijzig je nu hier (niet meer bij Bedrijfsinstellingen).
-- **Ondernemingsnummer:** KIS aanvaardt "BE 0123.456.749", "0123456749" en het oude 9-cijferige formaat, en controleert de vorm en het controlegetal (modulo 97). KIS controleert niet of het nummer in de KBO bestaat. **[VOORSTEL]** één veld "ondernemingsnummer (= btw-nummer zonder BE)" in plaats van twee aparte velden.
+- **Ondernemingsnummer:** KIS aanvaardt "BE 0123.456.749", "0123456749" en het oude 9-cijferige formaat, en controleert de vorm en het controlegetal (modulo 97). KIS controleert niet of het nummer in de KBO bestaat. **[VASTGELEGD door Rob, 8/12/2026]** één veld "ondernemingsnummer (= btw-nummer zonder BE)" volstaat.
 - **NACE-codes:** meerdere codes, één hoofdactiviteit. Een code verwijderen kan niet; beëindigen wel (blijft in de historiek). KIS controleert enkel de vorm (2 tot 5 cijfers, opgeslagen als 43.210). **[TE VALIDEREN]** De officiële lijst NACE-BEL 2025 zit niet in KIS; eventueel later inladen zodat de omschrijving automatisch komt.
 - **Vestigingen en afdelingen:** een expliciete boom. Een vestiging staat rechtstreeks onder het bedrijf; een afdeling onder een vestiging, een andere afdeling of rechtstreeks onder het bedrijf. Adres en opmerking optioneel. Opheffen in plaats van verwijderen; heropenen kan.
 - **Personen:** voornaam, achternaam (verplicht), functie, werk-e-mail, werktelefoon, optioneel gekoppeld KIS-account. Eén keer ingevoerd. "Niet meer actief" (bv. uit dienst) in plaats van verwijderen.
@@ -26,7 +26,7 @@ Niet in deze stap (deel II, stap 7): interne en externe preventieorganisatie als
 - Toevoegen, hernoemen, volgorde wijzigen (↑ ↓), uitschakelen en opnieuw inschakelen. Maximaal 30 actieve categorieën. **[VOORSTEL]**
 - Verwijderen kan niet. Een uitgeschakelde categorie is niet meer te kiezen bij nieuwe invoer, maar bestaande items behouden ze en blijven erop filterbaar.
 - Hernoemen verandert enkel de weergave, ook bij oudere items. Het item bewaart een vaste code; het technisch activiteitenlog bewaart de oude naam. **[VOORSTEL]**
-- Wie: preventiemedewerker, bedrijfsadmin en consultant (recht "logboek.instellingen"), in lijn met Robs beslissing over de logboekinstellingen. **[VOORSTEL]** (zie vraag 1)
+- Wie: enkel bedrijfsadmin en gemachtigde consultant (recht "logboek.categorieen"). De preventiemedewerker ziet de lijst en beheert verder de archieftermijn. **[VASTGELEGD door Rob, 8/12/2026]**
 
 ## Rechten
 
@@ -34,9 +34,9 @@ Niet in deze stap (deel II, stap 7): interne en externe preventieorganisatie als
 |---|---|---|---|
 | Bedrijfsprofiel bekijken (ook personen, rollen en hun werkcontactgegevens) | ja | ja | ja |
 | Bedrijfsprofiel wijzigen | nee | nee | ja |
-| Logboekcategorieën beheren | nee | ja | ja |
+| Logboekcategorieën beheren | nee | nee | ja |
 
-**[VASTGELEGD]** enkel bedrijfsadmin of gemachtigde consultant wijzigt het profiel. **[VOORSTEL]** iedereen met toegang mag het profiel bekijken (zie vraag 2). De controle gebeurt op de server en in de databank, niet enkel door knoppen te verbergen.
+**[VASTGELEGD]** enkel bedrijfsadmin of gemachtigde consultant wijzigt het profiel. **[VASTGELEGD door Rob, 8/12/2026]** iedereen met toegang mag het profiel bekijken, ook de werkcontactgegevens van personen. De controle gebeurt op de server en in de databank, niet enkel door knoppen te verbergen.
 
 ## Hoe "één keer invoeren" werkt
 
@@ -45,7 +45,7 @@ Niet in deze stap (deel II, stap 7): interne en externe preventieorganisatie als
 - Een gekoppeld KIS-account maakt dat "de gebruiker" en "de persoon" dezelfde zijn (later nuttig voor auteur en verantwoordelijke). Enkel een account met toegang tot het bedrijf, en maximaal één actieve persoon per account.
 - **Actueel versus historisch:** het profiel is altijd actueel. Het technisch activiteitenlog bewaart elke wijziging (oud en nieuw). Wanneer vanaf stap 6 een document of rapport wordt afgesloten, legt dat document zelf een momentopname vast van de bedrijfsgegevens die het gebruikt. Een latere wijziging aan het profiel herschrijft dus geen afgesloten document. **[VASTGELEGD principe, VOORSTEL techniek]**
 
-## Rollenlijst **[VOORSTEL, TE VALIDEREN]**
+## Rollenlijst **[VASTGELEGD als startpunt door Rob, 8/12/2026]**
 
 | Groep | Rollen |
 |---|---|
@@ -70,7 +70,7 @@ Dit is een hulplijst, geen opsomming van wettelijke verplichtingen. KIS controle
 ## Gegevensbescherming
 
 - Enkel werkgegevens van personen: geen rijksregisternummer, geboortedatum of privéadres. Dat staat ook op het scherm.
-- Contactgegevens zijn zichtbaar voor iedereen met toegang tot het bedrijf (zie vraag 2).
+- Werkcontactgegevens zijn zichtbaar voor iedereen met toegang tot het bedrijf (beslist door Rob).
 
 ## Hoe je het kan proberen
 
@@ -79,7 +79,7 @@ Dit is een hulplijst, geen opsomming van wettelijke verplichtingen. KIS controle
 3. Voeg een NACE-code toe, en daarna een tweede als hoofdactiviteit.
 4. Tab **Vestigingen en afdelingen**: voeg een vestiging toe en daaronder een afdeling. Probeer de vestiging op te heffen (wordt geweigerd zolang de afdeling actief is).
 5. Tab **Personen en rollen**: voeg een persoon toe, ken op de pagina van de persoon drie rollen toe (bv. zaakvoerder, interne preventieadviseur, hulpverlener voor de afdeling). Bekijk het **Overzicht**: de persoon staat drie keer in "Wie doet wat" en één keer in de personenlijst.
-6. Logboek, **Instellingen logboek**: voeg een categorie toe, schakel er een uit en kijk naar de keuzelijst bij de snelle invoer.
+6. Logboek, **Instellingen logboek** (als bedrijfsadmin): voeg een categorie toe, schakel er een uit en kijk naar de keuzelijst bij de snelle invoer.
 7. Meld aan als gewone gebruiker: het profiel is zichtbaar, zonder wijzigknoppen; Instellingen logboek geeft "Geen toegang".
 
 ## Getest
@@ -89,10 +89,10 @@ Dit is een hulplijst, geen opsomming van wettelijke verplichtingen. KIS controle
 - Migratie getest op een databank met bestaande items en categorieën.
 - Doorgeklikt in de browser (Playwright) als bedrijfsadmin en als gewone gebruiker.
 
-## Vragen voor Rob
+## Antwoorden van Rob (8/12/2026)
 
-1. **Categoriebeheer:** nu bij de logboekinstellingen, voor preventiemedewerker, bedrijfsadmin en consultant (zoals de archieftermijn). Moet het enkel voor de bedrijfsadmin en consultant zijn, of wil je daarnaast een link in het bedrijfsprofiel?
-2. **Wie ziet het profiel?** Voorstel: iedereen met toegang ziet het profiel, ook namen, rollen en werkcontactgegevens van personen (handig om te weten wie hulpverlener is). Of moeten gewone gebruikers de contactgegevens niet zien?
-3. **Rollenlijst:** klopt de lijst hierboven als startpunt? Ontbreekt er iets voor kleine bedrijven (bv. "aangestelde voor ...")? Ik voeg niets toe zonder jouw inhoudelijke bevestiging.
-4. **Werven:** moet "werf" al een derde soort eenheid zijn (naast vestiging en afdeling), of wachten we tot de werkplekinspecties (stap 11) met werfnummers?
-5. **Ondernemingsnummer:** volstaat één veld, of wil je een apart btw-nummer (bv. voor bedrijven die niet btw-plichtig zijn, of buitenlandse bedrijven)?
+1. Categoriebeheer: enkel de bedrijfsadmin (en de gemachtigde consultant). Verwerkt.
+2. Gewone gebruikers zien de werkcontactgegevens van personen: ja.
+3. Rollenlijst: goed als startpunt.
+4. Werf als soort eenheid: pas bij de werkplekinspecties (stap 11).
+5. Eén veld voor het ondernemingsnummer volstaat.

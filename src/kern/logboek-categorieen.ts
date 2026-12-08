@@ -2,8 +2,8 @@
  * Logboekcategorieën per bedrijf (stap 5).
  *
  * - Elk bedrijf start met de standaardlijst (de databank zet die klaar).
- * - Beheer: wie "logboek.instellingen" heeft (preventiemedewerker,
- *   bedrijfsadmin, consultant). Toevoegen, hernoemen, volgorde wijzigen,
+ * - Beheer: wie "logboek.categorieen" heeft: enkel bedrijfsadmin en
+ *   gemachtigde consultant (BESLIST door Rob, 2026-12-08). Toevoegen, hernoemen, volgorde wijzigen,
  *   uit- en inschakelen. Nooit verwijderen.
  * - Uitgeschakeld: niet meer te kiezen bij nieuwe invoer of bij een wijziging,
  *   maar bestaande items behouden hun categorie (en blijven filterbaar).
@@ -46,7 +46,7 @@ function vertaal(e: unknown): never {
 }
 
 export async function voegCategorieToe(ctx: BedrijfsContext, naam: string): Promise<string> {
-  vereisRecht(ctx, "logboek.instellingen");
+  vereisRecht(ctx, "logboek.categorieen");
   const n = controleerNaam(naam);
   return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const lijst = await tx.select().from(logboekCategorie).where(eq(logboekCategorie.bedrijfId, ctx.bedrijf.id)).for("update");
@@ -73,12 +73,12 @@ async function wijzig(ctx: BedrijfsContext, code: string, waarden: Partial<{ naa
 }
 
 export async function hernoemCategorie(ctx: BedrijfsContext, code: string, naam: string) {
-  vereisRecht(ctx, "logboek.instellingen");
+  vereisRecht(ctx, "logboek.categorieen");
   await wijzig(ctx, code, { naam: controleerNaam(naam) });
 }
 
 export async function zetCategorieActief(ctx: BedrijfsContext, code: string, actief: boolean) {
-  vereisRecht(ctx, "logboek.instellingen");
+  vereisRecht(ctx, "logboek.categorieen");
   if (actief) {
     const lijst = await categorieenVan(ctx);
     if (lijst.filter((c) => c.actief).length >= MAX_CATEGORIEEN) {
@@ -90,7 +90,7 @@ export async function zetCategorieActief(ctx: BedrijfsContext, code: string, act
 
 /** Eén plaats hoger of lager in de lijst. */
 export async function verplaatsCategorie(ctx: BedrijfsContext, code: string, richting: "op" | "neer") {
-  vereisRecht(ctx, "logboek.instellingen");
+  vereisRecht(ctx, "logboek.categorieen");
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const lijst = await tx.select().from(logboekCategorie).where(eq(logboekCategorie.bedrijfId, ctx.bedrijf.id))
       .orderBy(asc(logboekCategorie.volgorde), asc(logboekCategorie.naam)).for("update");
