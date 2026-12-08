@@ -217,8 +217,8 @@ export const nummerTeller = pgTable("nummer_teller", {
  * - Nummer (jaar + volgnummer) en registratietijdstip zet de databank zelf en
  *   ze kunnen niet meer wijzigen: ze dienen later als herkomstvermelding in
  *   dossiers, ook als het item ooit verdwijnt.
- * - Verwerkingsstatus staat er al in (altijd "nieuw" in stap 3). Wijzigen van
- *   status, archivering, koppelingen en gebeurtenissenhistoriek volgen in stap 4.
+ * - Verwerkingsstatus (nieuw, in verwerking, verwerkt) en archief zijn twee
+ *   aparte kenmerken (stap 4). Elke wijziging komt in logboek_gebeurtenis.
  */
 export const logboekitem = pgTable("logboekitem", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -238,17 +238,102 @@ export const logboekitem = pgTable("logboekitem", {
   categorie: text("categorie"),
   /** Hoe het item binnenkwam: web nu; later app, spraak of import. */
   bronkanaal: text("bronkanaal").notNull().default("web"),
-  /** nieuw, in_verwerking, verwerkt. Wijzigen kan vanaf stap 4. */
+  /** nieuw, in_verwerking, verwerkt. "Verwerkt" = beoordeeld en vervolgstap bepaald, niet: actie uitgevoerd. */
   status: text("status").notNull().default("nieuw"),
   aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
   aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
   gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
-  /** Laatste inhoudelijke activiteit (bekijken telt niet). Basis voor archivering in stap 4. */
+  /**
+   * Laatste activiteit: inhoudelijke wijziging, bijlage, statuswijziging,
+   * nieuwe koppeling of herstel uit het archief. Bekijken en archiveren tellen niet.
+   */
   laatsteActiviteitOp: timestamp("laatste_activiteit_op", { withTimezone: true }).notNull().defaultNow(),
+  /**
+   * Stap 4: archief staat los van de verwerkingsstatus. Gearchiveerd = uit de
+   * werklijst, maar doorzoekbaar en met behoud van status en koppelingen.
+   * Tijdstip en uitvoerder zet de databank (trigger); bij automatische
+   * archivering is gearchiveerd_door leeg en het tijdstip het moment waarop de
+   * inactiviteitstermijn verstreek.
+   */
+  gearchiveerdOp: timestamp("gearchiveerd_op", { withTimezone: true }),
+  gearchiveerdDoor: text("gearchiveerd_door").references(() => user.id, { onDelete: "restrict" }),
+  archiefAutomatisch: boolean("archief_automatisch").notNull().default(false),
+  /**
+   * Gewone verwijderfunctie (stap 4): enkel een markering, nooit fysiek.
+   * Niet mogelijk zolang het item gekoppeld is (de databank weigert het).
+   */
+  verwijderdOp: timestamp("verwijderd_op", { withTimezone: true }),
+  verwijderdDoor: text("verwijderd_door").references(() => user.id, { onDelete: "restrict" }),
+  verwijderReden: text("verwijder_reden"),
 }, (t) => [
   unique("logboekitem_id_bedrijf").on(t.id, t.bedrijfId),
   unique("logboekitem_nummer").on(t.bedrijfId, t.jaar, t.volgnummer),
   index("logboekitem_bedrijf_idx").on(t.bedrijfId, t.aangemaaktOp),
   index("logboekitem_auteur_idx").on(t.bedrijfId, t.aangemaaktDoor),
+  index("logboekitem_inactief_idx").on(t.bedrijfId, t.laatsteActiviteitOp).where(sql`${t.gearchiveerdOp} is null and ${t.verwijderdOp} is null`),
 ]);
+
+/* ---------- Stap 4: verwerking, archief, koppelingen, instellingen ---------- */
+
+/**
+ * Inhoudelijke historiek van een logboekitem: aangemaakt, aangevuld, bijlage,
+ * statuswijziging, archivering, herstel, koppeling, verwijdering.
+ *
+ * - Enkel databanktriggers schrijven hierin (migratie 0008); de app kan lezen,
+ *   niet schrijven, wijzigen of wissen. Zo kan geen enkele schermfout de
+ *   historiek of de jaarcijfers vervalsen.
+ * - status_voor/status_na: verwerkingsstatus vóór en na de gebeurtenis (bij
+ *   gebeurtenissen zonder statuswijziging twee keer dezelfde).
+ * - Bewust zonder verwijzende sleutel naar het item: de historiek (en dus de
+ *   jaarcijfers) moet ook een latere definitieve verwijdering overleven.
+ */
+export const logboekGebeurtenis = pgTable("logboek_gebeurtenis", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  logboekitemId: uuid("logboekitem_id").notNull(),
+  soort: text("soort").notNull(),
+  tijdstip: timestamp("tijdstip", { withTimezone: true }).notNull().defaultNow(),
+  /** Wie. Leeg = KIS zelf (bv. automatische archivering). */
+  door: text("door"),
+  statusVoor: text("status_voor").notNull(),
+  statusNa: text("status_na").notNull(),
+  toelichting: text("toelichting"),
+  /** Extra gegevens, bv. gewijzigde velden of het doel van een koppeling. Nooit inhoud. */
+  gegevens: jsonb("gegevens").notNull().default({}),
+}, (t) => [
+  index("logboek_gebeurtenis_item_idx").on(t.bedrijfId, t.logboekitemId, t.id),
+  index("logboek_gebeurtenis_tijd_idx").on(t.bedrijfId, t.tijdstip),
+]);
+
+/**
+ * Koppeling tussen twee onderdelen (fundament laag C), bv. logboekitem →
+ * melding of logboekitem → actie. Eén algemene relatie, onbeperkt aantal per
+ * item. Ontkoppelen markeert enkel. In stap 4 enkel voorbereid: de
+ * doelhoofdstukken bestaan nog niet, dus er is nog geen scherm om te koppelen.
+ */
+export const koppeling = pgTable("koppeling", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  bronType: text("bron_type").notNull(),
+  bronId: text("bron_id").notNull(),
+  doelType: text("doel_type").notNull(),
+  doelId: text("doel_id").notNull(),
+  gekoppeldOp: timestamp("gekoppeld_op", { withTimezone: true }).notNull().defaultNow(),
+  gekoppeldDoor: text("gekoppeld_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  ontkoppeldOp: timestamp("ontkoppeld_op", { withTimezone: true }),
+  ontkoppeldDoor: text("ontkoppeld_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  uniqueIndex("koppeling_een_actief").on(t.bedrijfId, t.bronType, t.bronId, t.doelType, t.doelId).where(sql`${t.ontkoppeldOp} is null`),
+  index("koppeling_bron_idx").on(t.bedrijfId, t.bronType, t.bronId),
+  index("koppeling_doel_idx").on(t.bedrijfId, t.doelType, t.doelId),
+]);
+
+/** Hoofdstukinstellingen van het logboek per bedrijf. Ontbreekt de rij, dan gelden de standaardwaarden. */
+export const logboekInstelling = pgTable("logboek_instelling", {
+  bedrijfId: uuid("bedrijf_id").primaryKey().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** Automatisch archiveren na zoveel dagen zonder activiteit. Standaard 365. */
+  archiefNaDagen: integer("archief_na_dagen").notNull().default(365),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+});

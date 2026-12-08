@@ -13,17 +13,21 @@
  *   heeft (preventiemedewerker, bedrijfsadmin, consultant).
  * - Aanvullen: wie "logboek.verwerken" heeft, altijd; de auteur zelf zolang het
  *   item de status Nieuw heeft.
- * - Er is geen verwijderfunctie. Verwijderen, statussen, archivering en
- *   koppelingen komen in stap 4.
+ * - Stap 4 (verwerking, archief, verwijderen, historiek): zie logboek-verwerking.ts.
+ *   Een gearchiveerd of verwijderd item kan niet aangevuld worden.
+ * - Verwijderde items (enkel een markering) zijn onzichtbaar, behalve voor
+ *   verwerkers die er uitdrukkelijk naar zoeken.
  *
  * Elke functie controleert zelf de rechten; schermen roepen enkel deze functies aan.
  */
-import { and, desc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { metBedrijf, type Tx } from "@/db";
 import { bestand, bestandGebruik, logboekitem, user } from "@/db/schema";
 import { heeftRecht } from "./rechten";
 import { metNieuweBestanden, registreerGebruikInTx, vertaalDatabankfout, type NieuwBestand } from "./bestanden";
 import { GeenToegang, KisFout, vereisRecht, type BedrijfsContext } from "./toegang";
+
+export { UUID };
 
 /** Soort eigenaar in bestand_gebruik. */
 export const EIGENAAR_LOGBOEK = "logboekitem";
@@ -50,16 +54,40 @@ export function magVertrouwelijkZien(ctx: BedrijfsContext): boolean {
   return heeftRecht(ctx.rol, "logboek.vertrouwelijk_lezen");
 }
 
-function magAanvullen(ctx: BedrijfsContext, item: { aangemaaktDoor: string; status: string }): boolean {
+export function magVerwerken(ctx: BedrijfsContext): boolean {
+  return heeftRecht(ctx.rol, "logboek.verwerken");
+}
+
+interface ItemStaat { aangemaaktDoor: string; status: string; gearchiveerdOp: Date | null; verwijderdOp: Date | null }
+
+export function magAanvullen(ctx: BedrijfsContext, item: ItemStaat): boolean {
+  if (item.gearchiveerdOp || item.verwijderdOp) return false;
   if (heeftRecht(ctx.rol, "logboek.verwerken")) return true;
   return heeftRecht(ctx.rol, "logboek.invoeren") && item.aangemaaktDoor === ctx.gebruiker.id && item.status === "nieuw";
 }
 
-/** Filter "mag dit item zien", bovenop de bedrijfsfilter. */
-function zichtbaar(ctx: BedrijfsContext): SQL | undefined {
-  return magVertrouwelijkZien(ctx)
+/**
+ * VOORSTEL: de gewone verwijderfunctie. Een verwerker mag elk niet-gekoppeld
+ * item verwijderen; de auteur het eigen item zolang het Nieuw en niet
+ * gearchiveerd is. Gekoppelde items weigert de databank sowieso.
+ */
+export function magVerwijderen(ctx: BedrijfsContext, item: ItemStaat): boolean {
+  if (item.verwijderdOp) return false;
+  if (magVerwerken(ctx)) return true;
+  return heeftRecht(ctx.rol, "logboek.invoeren") && item.aangemaaktDoor === ctx.gebruiker.id
+    && item.status === "nieuw" && !item.gearchiveerdOp;
+}
+
+/**
+ * Filter "mag dit item zien", bovenop de bedrijfsfilter. Verwijderde items
+ * zijn enkel zichtbaar voor verwerkers en enkel als daar om gevraagd wordt.
+ */
+export function zichtbaar(ctx: BedrijfsContext, opties: { metVerwijderd?: boolean } = {}): SQL | undefined {
+  const vertrouwelijk = magVertrouwelijkZien(ctx)
     ? undefined
     : or(eq(logboekitem.vertrouwelijk, false), eq(logboekitem.aangemaaktDoor, ctx.gebruiker.id));
+  const verwijderd = opties.metVerwijderd && magVerwerken(ctx) ? undefined : isNull(logboekitem.verwijderdOp);
+  return and(vertrouwelijk, verwijderd);
 }
 
 /* ------------------------------------------------------------------ */
@@ -90,10 +118,25 @@ export interface LogboekFilter {
   /** Zoekt in titel en tekst, of op nummer (bv. LB-2026-0042 of 2026-42). */
   zoek?: string;
   categorie?: string;
+  /** Een status, of "te_verwerken" (Nieuw en In verwerking samen). */
   status?: string;
+  /**
+   * werklijst: zonder gearchiveerde items; archief: enkel gearchiveerde; alles.
+   * Standaard de werklijst, behalve bij een zoekopdracht: gearchiveerde items blijven doorzoekbaar.
+   */
+  archief?: string;
+  /** Enkel verwijderde items (enkel voor verwerkers). */
+  verwijderd?: boolean;
   /** Enkel items die ik zelf invoerde. */
   enkelEigen?: boolean;
   limiet?: number;
+}
+
+/** Welke archiefweergave geldt voor deze filter (zie LogboekFilter.archief). */
+export function archiefKeuze(filter: LogboekFilter): "werklijst" | "archief" | "alles" {
+  if (filter.archief === "werklijst" || filter.archief === "archief" || filter.archief === "alles") return filter.archief;
+  if (filter.verwijderd) return "alles";
+  return (filter.zoek ?? "").trim() ? "alles" : "werklijst";
 }
 
 /** Escapet % en _ zodat zoektekst letterlijk gezocht wordt. */
@@ -104,7 +147,11 @@ function zoekPatroon(t: string) {
 /** Logboekitems die de gebruiker mag zien, nieuwste eerst. Altijd enkel het actieve bedrijf. */
 export async function lijstLogboek(ctx: BedrijfsContext, filter: LogboekFilter = {}) {
   vereisRecht(ctx, "logboek.invoeren");
-  const voorwaarden: (SQL | undefined)[] = [eq(logboekitem.bedrijfId, ctx.bedrijf.id), zichtbaar(ctx)];
+  const verwijderd = !!filter.verwijderd && magVerwerken(ctx);
+  const voorwaarden: (SQL | undefined)[] = [
+    eq(logboekitem.bedrijfId, ctx.bedrijf.id), zichtbaar(ctx, { metVerwijderd: verwijderd }),
+    verwijderd ? isNotNull(logboekitem.verwijderdOp) : undefined,
+  ];
 
   const zoek = (filter.zoek ?? "").trim().slice(0, 200);
   if (zoek) {
@@ -116,7 +163,11 @@ export async function lijstLogboek(ctx: BedrijfsContext, filter: LogboekFilter =
   if (filter.categorie) {
     voorwaarden.push(filter.categorie === "geen" ? isNull(logboekitem.categorie) : eq(logboekitem.categorie, filter.categorie));
   }
-  if (filter.status && STATUS_NAMEN[filter.status]) voorwaarden.push(eq(logboekitem.status, filter.status));
+  if (filter.status === "te_verwerken") voorwaarden.push(inArray(logboekitem.status, ["nieuw", "in_verwerking"]));
+  else if (filter.status && STATUS_NAMEN[filter.status]) voorwaarden.push(eq(logboekitem.status, filter.status));
+  const archief = archiefKeuze(filter);
+  if (archief === "werklijst") voorwaarden.push(isNull(logboekitem.gearchiveerdOp));
+  if (archief === "archief") voorwaarden.push(isNotNull(logboekitem.gearchiveerdOp));
   if (filter.enkelEigen) voorwaarden.push(eq(logboekitem.aangemaaktDoor, ctx.gebruiker.id));
 
   const limiet = Math.min(Math.max(filter.limiet ?? 200, 1), 500);
@@ -125,6 +176,7 @@ export async function lijstLogboek(ctx: BedrijfsContext, filter: LogboekFilter =
       id: logboekitem.id, jaar: logboekitem.jaar, volgnummer: logboekitem.volgnummer,
       titel: logboekitem.titel, categorie: logboekitem.categorie, status: logboekitem.status,
       vertrouwelijk: logboekitem.vertrouwelijk,
+      gearchiveerdOp: logboekitem.gearchiveerdOp, verwijderdOp: logboekitem.verwijderdOp,
       aangemaaktOp: logboekitem.aangemaaktOp, aangemaaktDoor: logboekitem.aangemaaktDoor, auteur: user.name,
       bijlagen: sql<number>`(select count(*)::int from bestand_gebruik g
         where g.eigenaar_type = ${EIGENAAR_LOGBOEK} and g.eigenaar_id = ${logboekitem.id}::text
@@ -137,9 +189,10 @@ export async function lijstLogboek(ctx: BedrijfsContext, filter: LogboekFilter =
       .limit(limiet));
 }
 
-async function leesItem(tx: Tx, ctx: BedrijfsContext, id: string, opties: { vergrendel?: boolean } = {}) {
+export async function leesItem(tx: Tx, ctx: BedrijfsContext, id: string, opties: { vergrendel?: boolean; metVerwijderd?: boolean } = {}) {
+  if (!UUID.test(id)) return undefined;
   const q = tx.select().from(logboekitem)
-    .where(and(eq(logboekitem.id, id), eq(logboekitem.bedrijfId, ctx.bedrijf.id), zichtbaar(ctx)));
+    .where(and(eq(logboekitem.id, id), eq(logboekitem.bedrijfId, ctx.bedrijf.id), zichtbaar(ctx, { metVerwijderd: opties.metVerwijderd })));
   const [r] = await (opties.vergrendel ? q.for("update") : q);
   return r;
 }
@@ -152,10 +205,16 @@ export async function haalLogboekitem(ctx: BedrijfsContext, id: string) {
   vereisRecht(ctx, "logboek.invoeren");
   if (!UUID.test(id)) return null;
   return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
-    const item = await leesItem(tx, ctx, id);
+    // Een verwerker kan een verwijderd item nog openen (om het ongedaan te maken).
+    const item = await leesItem(tx, ctx, id, { metVerwijderd: true });
     if (!item) return null;
-    const [auteur] = await tx.select({ naam: user.name }).from(user).where(eq(user.id, item.aangemaaktDoor));
-    const [wijziger] = await tx.select({ naam: user.name }).from(user).where(eq(user.id, item.gewijzigdDoor));
+    const naamVan = async (uid: string | null) => {
+      if (!uid) return "";
+      const [r] = await tx.select({ naam: user.name }).from(user).where(eq(user.id, uid));
+      return r?.naam ?? "";
+    };
+    const auteur = { naam: await naamVan(item.aangemaaktDoor) };
+    const wijziger = { naam: await naamVan(item.gewijzigdDoor) };
     const bijlagen = await tx.select({
       gebruikId: bestandGebruik.id, bestandId: bestand.id, naam: bestand.naam, mimeType: bestand.mimeType,
       grootte: bestand.grootte, sinds: bestandGebruik.sinds,
@@ -173,15 +232,20 @@ export async function haalLogboekitem(ctx: BedrijfsContext, id: string) {
       auteur: auteur?.naam ?? "",
       gewijzigdDoorNaam: wijziger?.naam ?? "",
       bijlagen,
+      gearchiveerdDoorNaam: await naamVan(item.gearchiveerdDoor),
+      verwijderdDoorNaam: await naamVan(item.verwijderdDoor),
       magAanvullen: magAanvullen(ctx, item),
+      magVerwerken: magVerwerken(ctx),
+      magVerwijderen: magVerwijderen(ctx, item),
     };
   });
 }
 
 /** Vergrendelt en controleert een item voor een wijziging. */
 async function itemVoorWijziging(tx: Tx, ctx: BedrijfsContext, id: string) {
-  const item = UUID.test(id) ? await leesItem(tx, ctx, id, { vergrendel: true }) : undefined;
+  const item = await leesItem(tx, ctx, id, { vergrendel: true });
   if (!item) throw new KisFout("Onbekend logboekitem.");
+  if (item.gearchiveerdOp) throw new KisFout("Dit item is gearchiveerd. Herstel het eerst om het aan te vullen.");
   if (!magAanvullen(ctx, item)) {
     throw new GeenToegang(item.aangemaaktDoor === ctx.gebruiker.id
       ? "Dit item wordt al verwerkt. Vraag een verwerker om het aan te vullen."

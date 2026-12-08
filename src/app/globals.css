@@ -74,3 +74,15 @@ textarea { font: inherit; padding: .45rem .55rem; border: 1px solid var(--rand);
 .vinkje { display: flex !important; grid-template-columns: none; align-items: flex-start; gap: .45rem; }
 .vinkje input { margin-top: .2rem; }
 .badge-vertrouwelijk { background: #fde2e1; color: #8a1c1f; }
+
+/* Stap 4: verwerking en archief */
+.melding-gevaar { border-left-color: #b3261e; background: #fdecea; }
+.melding p { margin: .25rem 0; }
+.vak-verwerking { margin-top: 1.5rem; }
+.vak-verwerking h3 { font-size: 1rem; margin-bottom: .25rem; }
+.badge-archief { background: #ece7f6; color: #4b2e83; }
+.badge-verwijderd { background: #fdecea; color: #8a1c1f; }
+details.verwijderen { margin: 1rem 0; }
+details.verwijderen summary { cursor: pointer; color: #8a1c1f; }
+.cijfers td.getal { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.cijfers td.sub { padding-left: 1.75rem; color: #5b6570; }

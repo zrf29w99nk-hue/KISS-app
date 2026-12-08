@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
-import { CATEGORIEEN, lijstLogboek, magVertrouwelijkZien, STATUS_NAMEN } from "@/kern/logboek";
+import { archiefKeuze, CATEGORIEEN, lijstLogboek, magVertrouwelijkZien, magVerwerken, STATUS_NAMEN } from "@/kern/logboek";
+import { archiveerInactieveItems, logboekInstellingen } from "@/kern/logboek-verwerking";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { LogboekLijst } from "@/components/LogboekLijst";
 
@@ -13,11 +14,16 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
   const ctx = await actiefBedrijf();
   if (!heeftRecht(ctx.rol, "logboek.invoeren")) return <GeenToegangMelding tekst="Je hebt geen toegang tot het logboek." />;
   const sp = await searchParams;
+  const verwerker = magVerwerken(ctx);
   const filter = {
-    zoek: een(sp.zoek), categorie: een(sp.categorie), status: een(sp.status), enkelEigen: een(sp.eigen) === "ja",
+    zoek: een(sp.zoek), categorie: een(sp.categorie), status: een(sp.status), archief: een(sp.archief),
+    verwijderd: verwerker && een(sp.verwijderd) === "ja", enkelEigen: een(sp.eigen) === "ja",
   };
-  const items = await lijstLogboek(ctx, { ...filter, limiet: LIMIET });
-  const gefilterd = !!(filter.zoek || filter.categorie || filter.status || filter.enkelEigen);
+  // Eerst de automatische archivering (bekijken zelf telt niet als activiteit).
+  await archiveerInactieveItems(ctx);
+  const [items, instellingen] = await Promise.all([lijstLogboek(ctx, { ...filter, limiet: LIMIET }), logboekInstellingen(ctx)]);
+  const archief = archiefKeuze(filter);
+  const gefilterd = !!(filter.zoek || filter.categorie || filter.status || filter.archief || filter.verwijderd || filter.enkelEigen);
 
   return (
     <>
@@ -27,6 +33,12 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
           ? `Alle logboekitems van ${ctx.bedrijf.naam}, ook de vertrouwelijke.`
           : `Alle logboekitems van ${ctx.bedrijf.naam}, behalve vertrouwelijke items van anderen.`}
         {" "}Nieuw item? Gebruik de <Link href="/">snelle invoer op het beginscherm</Link>.
+      </p>
+      <p className="uitleg">
+        Standaard zie je de werklijst, zonder gearchiveerde items. Items zonder activiteit gedurende {instellingen.archiefNaDagen} dagen
+        gaan automatisch naar het archief; ze blijven doorzoekbaar en behouden hun status.
+        {verwerker && <> <Link href="/logboek/jaarcijfers">Jaarcijfers</Link></>}
+        {heeftRecht(ctx.rol, "bedrijf.instellingen") && <> · <Link href="/logboek/instellingen">Instellingen logboek</Link></>}
       </p>
 
       <form className="filterbalk" method="get">
@@ -43,9 +55,23 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
         <label>Status
           <select name="status" defaultValue={filter.status}>
             <option value="">Alle</option>
+            <option value="te_verwerken">Nog te verwerken (Nieuw en In verwerking)</option>
             {Object.entries(STATUS_NAMEN).map(([code, naam]) => <option key={code} value={code}>{naam}</option>)}
           </select>
         </label>
+        <label>Archief
+          <select name="archief" defaultValue={filter.archief}>
+            <option value="">{filter.zoek ? "Standaard (bij zoeken: alles)" : "Standaard (werklijst)"}</option>
+            <option value="werklijst">Werklijst (zonder archief)</option>
+            <option value="archief">Enkel gearchiveerd</option>
+            <option value="alles">Alles</option>
+          </select>
+        </label>
+        {verwerker && (
+          <label className="vinkje">
+            <input type="checkbox" name="verwijderd" value="ja" defaultChecked={filter.verwijderd} /> Enkel verwijderde items
+          </label>
+        )}
         <label className="vinkje">
           <input type="checkbox" name="eigen" value="ja" defaultChecked={filter.enkelEigen} /> Enkel mijn items
         </label>
@@ -56,6 +82,9 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
       {items.length === 0
         ? <p className="melding">{gefilterd ? "Geen logboekitems gevonden met deze zoekopdracht." : "Nog geen logboekitems."}</p>
         : <LogboekLijst items={items} />}
+      {archief !== "werklijst" && !filter.verwijderd && (
+        <p className="uitleg">Weergave: {archief === "archief" ? "enkel gearchiveerde items" : "werklijst én archief"}.</p>
+      )}
       {items.length === LIMIET && (
         <p className="uitleg">Enkel de {LIMIET} meest recente resultaten worden getoond. Verfijn je zoekopdracht.</p>
       )}

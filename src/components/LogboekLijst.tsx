@@ -3,6 +3,7 @@ import { categorieNaam, logboekNummer, STATUS_NAMEN } from "@/kern/logboek-regel
 
 export interface LogboekRij {
   id: string; jaar: number; volgnummer: number; titel: string; categorie: string | null; status: string; vertrouwelijk: boolean;
+  gearchiveerdOp?: Date | null; verwijderdOp?: Date | null;
   aangemaaktOp: Date; auteur: string; bijlagen: number;
 }
 
@@ -22,6 +23,8 @@ export function LogboekLijst({ items, metAuteur = true }: { items: LogboekRij[];
             <td>
               <Link href={`/logboek/${i.id}`}>{i.titel}</Link>
               {i.vertrouwelijk && <> <span className="badge badge-vertrouwelijk">Vertrouwelijk</span></>}
+              {i.gearchiveerdOp && <> <span className="badge badge-archief">Gearchiveerd</span></>}
+              {i.verwijderdOp && <> <span className="badge badge-verwijderd">Verwijderd</span></>}
               {i.bijlagen > 0 && <span className="uitleg"> · {i.bijlagen} bijlage{i.bijlagen > 1 ? "n" : ""}</span>}
             </td>
             <td>{categorieNaam(i.categorie)}</td>

@@ -50,6 +50,20 @@
       "when": 1796752866688,
       "tag": "0006_logboek_vertrouwelijk",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796755980572,
+      "tag": "0007_logboek_verwerking",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796755983574,
+      "tag": "0008_logboek_verwerking_regels",
+      "breakpoints": true
     }
   ]
 }

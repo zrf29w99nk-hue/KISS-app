@@ -15,6 +15,9 @@ import {
 } from "@/kern/toegang";
 import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand, type NieuwBestand } from "@/kern/bestanden";
 import { maakLogboekitem, verwijderBijlage, voegBijlagenToe, wijzigLogboekitem } from "@/kern/logboek";
+import {
+  archiveer, herstel, maakVerwijderingOngedaan, verwijderLogboekitem, wijzigArchieftermijn, wijzigStatus,
+} from "@/kern/logboek-verwerking";
 
 export interface ActieStaat {
   fout?: string;
@@ -253,4 +256,50 @@ export async function verwijderBijlageActie(_: ActieStaat | null, fd: FormData):
   } catch (e) { return { fout: foutBoodschap(e) }; }
   revalidatePath(`/logboek/${id}`);
   return { ok: "Bijlage losgekoppeld. Het bestand zelf blijft bewaard." };
+}
+
+/* ---------- Logboek: verwerking en archief (stap 4) ---------- */
+
+/** Voert een handeling op één logboekitem uit en ververst lijst, detail en beginscherm. */
+async function logboekHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>, id: string) => Promise<unknown>, ok: string): Promise<ActieStaat> {
+  const id = tekst(fd, "itemId");
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx, id);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/logboek");
+  revalidatePath(`/logboek/${id}`);
+  revalidatePath("/");
+  return { ok };
+}
+
+export async function wijzigStatusActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return logboekHandeling(fd, (ctx, id) => wijzigStatus(ctx, id, tekst(fd, "status"), tekst(fd, "toelichting")), "Status gewijzigd.");
+}
+
+export async function archiveerActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return logboekHandeling(fd, (ctx, id) => archiveer(ctx, id, tekst(fd, "toelichting")), "Gearchiveerd.");
+}
+
+export async function herstelActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return logboekHandeling(fd, (ctx, id) => herstel(ctx, id), "Hersteld uit het archief.");
+}
+
+export async function verwijderLogboekitemActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return logboekHandeling(fd, (ctx, id) => verwijderLogboekitem(ctx, id, tekst(fd, "reden")),
+    "Verwijderd. Een verwerker kan dit nog ongedaan maken.");
+}
+
+export async function verwijderingOngedaanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return logboekHandeling(fd, (ctx, id) => maakVerwijderingOngedaan(ctx, id), "Verwijdering ongedaan gemaakt.");
+}
+
+export async function bewaarArchieftermijn(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await wijzigArchieftermijn(ctx, Number(tekst(fd, "dagen")));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/logboek");
+  revalidatePath("/logboek/instellingen");
+  return { ok: "Archieftermijn bewaard." };
 }

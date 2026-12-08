@@ -78,6 +78,15 @@ export function vertaalDatabankfout(e: unknown): never {
   if (tekstFout.includes("KIS_BESTAND_VERWIJDERD")) {
     throw new KisFout("Dit bestand is verwijderd en kan niet meer gekoppeld worden.");
   }
+  if (tekstFout.includes("KIS_LOGBOEK_GEKOPPELD")) {
+    throw new KisFout("Dit logboekitem is gekoppeld aan een ander onderdeel en kan niet verwijderd worden. Archiveer het eventueel.");
+  }
+  if (tekstFout.includes("KIS_LOGBOEK_GEARCHIVEERD")) {
+    throw new KisFout("Dit logboekitem is gearchiveerd. Herstel het eerst.");
+  }
+  if (tekstFout.includes("KIS_LOGBOEK_VERWIJDERD") || tekstFout.includes("KIS_LOGBOEK_ONBEKEND")) {
+    throw new KisFout("Dit logboekitem is verwijderd.");
+  }
   throw e;
 }
 
@@ -170,6 +179,7 @@ async function zichtbaarViaLogboek(tx: Tx, ctx: BedrijfsContext, bestandId: stri
       join logboekitem l on l.id::text = g.eigenaar_id and l.bedrijf_id = g.bedrijf_id
       where g.bestand_id = ${bestandId}::uuid and g.eigenaar_type = 'logboekitem'
         and g.beeindigd_op is null and g.bedrijf_id = ${ctx.bedrijf.id}::uuid
+        and (l.verwijderd_op is null or ${heeftRecht(ctx.rol, "logboek.verwerken")})
         and (${alles} or not l.vertrouwelijk or l.aangemaakt_door = ${ctx.gebruiker.id})
     ) as ok`);
   return !!r?.ok;
