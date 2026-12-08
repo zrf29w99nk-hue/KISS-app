@@ -16,3 +16,14 @@ describe("rollen en rechten", () => {
     expect(heeftRecht("gebruiker", "logboek.verwerken")).toBe(false);
   });
 });
+
+describe("rechten stap 2", () => {
+  it("enkel beheerders zien het activiteitenlog; iedereen mag opladen; alle bestanden enkel voor verwerkers en beheerders", () => {
+    for (const rol of ROLLEN) {
+      const beheer = rol === "bedrijfsadmin" || rol === "consultant";
+      expect(heeftRecht(rol, "bedrijf.activiteitenlog")).toBe(beheer);
+      expect(heeftRecht(rol, "bestanden.opladen")).toBe(true);
+      expect(heeftRecht(rol, "bestanden.alle_lezen")).toBe(rol !== "gebruiker");
+    }
+  });
+});

@@ -35,6 +35,12 @@ export async function Navigatie() {
             <>
               <p className="nav-kop">Beheer</p>
               <Link href="/instellingen" className="nav-item">Bedrijfsinstellingen</Link>
+              {heeftRecht(ctx.rol, "bedrijf.activiteitenlog") && (
+                <Link href="/instellingen/activiteitenlog" className="nav-item">Activiteitenlog</Link>
+              )}
+              <Link href="/instellingen/bestanden" className="nav-item">
+                Bestandsopslag<span className="badge">Test</span>
+              </Link>
             </>
           )}
         </>

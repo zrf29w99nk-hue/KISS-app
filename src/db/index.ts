@@ -73,3 +73,14 @@ export function metGebruiker<T>(gebruikerId: string, werk: (tx: Tx) => Promise<T
 export function metPlatform<T>(gebruikerId: string, werk: (tx: Tx) => Promise<T>) {
   return metContext({ gebruikerId, platform: true }, werk);
 }
+
+/**
+ * Technisch werk buiten de rijbeveiliging (accounts), maar mét vermelding van
+ * wie het uitvoert, zodat het activiteitenlog de juiste persoon noteert.
+ */
+export function metUitvoerder<T>(gebruikerId: string, werk: (tx: Tx) => Promise<T>) {
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select set_config('kis.gebruiker_id', ${gebruikerId}, true)`);
+    return werk(tx);
+  });
+}

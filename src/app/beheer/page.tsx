@@ -4,6 +4,8 @@ import { GeenToegangMelding } from "@/components/GeenToegang";
 import { bewaarModule, nieuwBedrijf } from "@/app/acties";
 import { huidigeGebruiker } from "@/kern/sessie";
 import { alleBedrijven, GeenToegang, modulesVanBedrijf } from "@/kern/toegang";
+import { leesAccountlog } from "@/kern/activiteitenlog";
+import { LogTabel } from "@/components/LogTabel";
 
 export default async function Beheer({ searchParams }: { searchParams: Promise<{ bedrijf?: string }> }) {
   const g = await huidigeGebruiker();
@@ -17,6 +19,7 @@ export default async function Beheer({ searchParams }: { searchParams: Promise<{
   const { bedrijf: gekozenId } = await searchParams;
   const gekozen = bedrijven.find((b) => b.id === gekozenId);
   const modules = gekozen ? await modulesVanBedrijf(g.id, gekozen.id) : [];
+  const accountlog = await leesAccountlog(g.id);
 
   return (
     <>
@@ -76,6 +79,13 @@ export default async function Beheer({ searchParams }: { searchParams: Promise<{
           </select>
         </label>
       </ActieFormulier>
+
+      <h2>Activiteitenlog accounts</h2>
+      <p className="uitleg">
+        Wijzigingen aan accounts (aangemaakt, wachtwoord gewijzigd, ...). Wijzigingen binnen een bedrijf staan in
+        het activiteitenlog van dat bedrijf, enkel zichtbaar voor de beheerders van dat bedrijf. Laatste 100.
+      </p>
+      <LogTabel rijen={accountlog.rijen} context={accountlog.context} />
     </>
   );
 }

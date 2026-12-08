@@ -38,11 +38,11 @@ Automatische tests (`tests/toegang.test.ts`) proberen bewust gegevens van een an
 - Bescherming tegen veel aanmeldpogingen na elkaar (rate limiting), wachtwoord vergeten en e-mails: nog niet. Nodig vóór online gebruik.
 - Account blokkeren voor heel KIS: het veld bestaat en wordt gecontroleerd, maar er is nog geen scherm voor.
 - Einddatum voor een toegang (bv. tijdelijke consultant): nog niet.
-- Technisch activiteitenlog: stap 2. Wie/wanneer staat nu wel al op toegang, bedrijf en modules.
+- Technisch activiteitenlog: gebouwd in stap 2 (zie `stap-2-activiteitenlog-en-bestanden.md`).
 - Online omgeving (Clever Cloud): de migratie maakt een databankrol `kis_app` aan. Nagaan of dat bij de gekozen PostgreSQL-dienst mag, vóór we online gaan.
 
-## Open vragen
+## Beslist door Rob (8/12/2026)
 
-- **[VRAAG]** Wie mag bedrijven aanmaken? Nu enkel een KIS-beheerder. Moeten consultants zelf klantbedrijven kunnen aanmaken (commercieel model)?
-- **[VRAAG]** Mag een bedrijfsadmin zelf een consultant toegang geven, of moet dat via KIS? Nu: de bedrijfsadmin mag het.
-- **[VRAAG]** Basispakket: klopt logboek, bedrijfsprofiel en bibliotheek als altijd inbegrepen (fundamentdocument §5, vraag 10)?
+- **[VASTGELEGD]** Enkel een KIS-beheerder maakt bedrijven aan: het bedrijf koopt de licentie, niet de consultant.
+- **[VASTGELEGD]** Een bedrijfsadmin mag zelf een consultant toegang geven.
+- **[VASTGELEGD]** Het basispakket wordt stap per stap verbreed; per hoofdstuk te bepalen. Nu: logboek, bedrijfsprofiel en bibliotheek.
