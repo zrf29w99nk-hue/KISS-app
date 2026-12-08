@@ -159,18 +159,18 @@ function magOpenen(ctx: BedrijfsContext, b: { opgeladenDoor: string; verwijderdO
 
 /**
  * Stap 3: een bestand is ook te openen als het een actieve bijlage is van een
- * logboekitem dat de gebruiker mag zien (zonder "alle logboekitems": enkel de
- * eigen items). Zo ziet een melder ook een foto die een verwerker bij zijn
+ * logboekitem dat de gebruiker mag zien (zonder recht op vertrouwelijke items: niet de
+ * vertrouwelijke items van anderen). Zo ziet een melder ook een foto die een verwerker bij zijn
  * item voegde.
  */
 async function zichtbaarViaLogboek(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
-  const alles = heeftRecht(ctx.rol, "logboek.alle_lezen");
+  const alles = heeftRecht(ctx.rol, "logboek.vertrouwelijk_lezen");
   const [r] = await tx.execute<{ ok: boolean }>(sql`select exists (
       select 1 from bestand_gebruik g
       join logboekitem l on l.id::text = g.eigenaar_id and l.bedrijf_id = g.bedrijf_id
       where g.bestand_id = ${bestandId}::uuid and g.eigenaar_type = 'logboekitem'
         and g.beeindigd_op is null and g.bedrijf_id = ${ctx.bedrijf.id}::uuid
-        and (${alles} or l.aangemaakt_door = ${ctx.gebruiker.id})
+        and (${alles} or not l.vertrouwelijk or l.aangemaakt_door = ${ctx.gebruiker.id})
     ) as ok`);
   return !!r?.ok;
 }

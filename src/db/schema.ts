@@ -228,6 +228,12 @@ export const logboekitem = pgTable("logboekitem", {
   volgnummer: integer("volgnummer").notNull(),
   titel: text("titel").notNull(),
   tekst: text("tekst"),
+  /**
+   * Vertrouwelijk: enkel zichtbaar voor de auteur en voor wie vertrouwelijke
+   * logboekitems mag lezen (verwerkers). BESLIST door Rob (2026-12-08): alle
+   * items zijn bedrijfsbreed zichtbaar, behalve vertrouwelijke.
+   */
+  vertrouwelijk: boolean("vertrouwelijk").notNull().default(false),
   /** Code uit de categorielijst (src/kern/logboek.ts). Beheer per bedrijf volgt in stap 4. */
   categorie: text("categorie"),
   /** Hoe het item binnenkwam: web nu; later app, spraak of import. */

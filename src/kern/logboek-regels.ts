@@ -17,7 +17,7 @@ export const MAX_BIJLAGEN_SAMEN = 100 * 1024 * 1024;
  */
 export const CATEGORIEEN = [
   { code: "vaststelling", naam: "Vaststelling" },
-  { code: "idee", naam: "Idee of voorstel" },
+  { code: "suggestie", naam: "Suggestie" },
   { code: "incident", naam: "Incident of ongeval" },
   { code: "melding", naam: "Melding" },
   { code: "vraag", naam: "Vraag" },
@@ -45,9 +45,11 @@ export interface LogboekInvoer {
   titel: string;
   tekst?: string | null;
   categorie?: string | null;
+  /** Enkel zichtbaar voor de auteur en voor verwerkers. Standaard niet vertrouwelijk. */
+  vertrouwelijk?: boolean;
 }
 
-export interface GecontroleerdeInvoer { titel: string; tekst: string | null; categorie: string | null }
+export interface GecontroleerdeInvoer { titel: string; tekst: string | null; categorie: string | null; vertrouwelijk: boolean }
 
 /** Controleert en normaliseert de invoer. Gooit een KisFout met een duidelijke boodschap. */
 export function controleerInvoer(invoer: LogboekInvoer): GecontroleerdeInvoer {
@@ -58,6 +60,6 @@ export function controleerInvoer(invoer: LogboekInvoer): GecontroleerdeInvoer {
   if (tekst && tekst.length > MAX_TEKST) throw new KisFout(`De tekst is te lang (maximaal ${MAX_TEKST} tekens).`);
   const categorie = (invoer.categorie ?? "").trim() || null;
   if (categorie && !CATEGORIEEN.some((c) => c.code === categorie)) throw new KisFout("Onbekende categorie.");
-  return { titel, tekst, categorie };
+  return { titel, tekst, categorie, vertrouwelijk: invoer.vertrouwelijk === true };
 }
 

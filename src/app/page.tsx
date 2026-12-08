@@ -18,7 +18,7 @@ export default async function Beginscherm() {
       <div className="raster raster-begin">
         <section className="vak vak-invoer">
           <h2>Snelle invoer</h2>
-          <p className="uitleg">Een vaststelling, idee, incident, vraag of agendapunt? Een titel volstaat.</p>
+          <p className="uitleg">Een vaststelling, suggestie, incident, vraag of agendapunt? Een titel volstaat.</p>
           {magInvoeren
             ? <SnelleInvoer actie={snelleInvoer} bedrijfId={ctx.bedrijf.id}
                 regels={{ maxGrootte: MAX_GROOTTE, extensies: TOEGELATEN_EXTENSIES }} />

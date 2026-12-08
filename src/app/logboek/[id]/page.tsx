@@ -28,6 +28,9 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
 
       <dl className="kenmerken">
         <dt>Status</dt><dd><span className={`status status-${item.status}`}>{STATUS_NAMEN[item.status] ?? item.status}</span></dd>
+        {item.vertrouwelijk && (
+          <><dt>Zichtbaarheid</dt><dd><span className="badge badge-vertrouwelijk">Vertrouwelijk</span> enkel voor de invoerder en de preventieverantwoordelijken</dd></>
+        )}
         <dt>Categorie</dt><dd>{categorieNaam(item.categorie) || <span className="uitleg">Geen</span>}</dd>
         <dt>Ingevoerd</dt><dd>{tijd(item.aangemaaktOp)} door {item.auteur}</dd>
         {item.gewijzigdOp.getTime() !== item.aangemaaktOp.getTime() && (

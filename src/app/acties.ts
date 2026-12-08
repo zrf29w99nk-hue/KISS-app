@@ -216,7 +216,7 @@ export async function snelleInvoer(_: ActieStaat | null, fd: FormData): Promise<
   try {
     const ctx = await contextVoorActie(fd);
     const r = await maakLogboekitem(ctx,
-      { titel: tekst(fd, "titel"), tekst: tekst(fd, "tekst"), categorie: tekst(fd, "categorie") },
+      { titel: tekst(fd, "titel"), tekst: tekst(fd, "tekst"), categorie: tekst(fd, "categorie"), vertrouwelijk: tekst(fd, "vertrouwelijk") === "ja" },
       await bijlagenUit(fd));
     revalidatePath("/logboek");
     revalidatePath("/");
@@ -228,7 +228,7 @@ export async function bewaarLogboekitem(_: ActieStaat | null, fd: FormData): Pro
   const id = tekst(fd, "itemId");
   try {
     const ctx = await contextVoorActie(fd);
-    await wijzigLogboekitem(ctx, id, { titel: tekst(fd, "titel"), tekst: tekst(fd, "tekst"), categorie: tekst(fd, "categorie") });
+    await wijzigLogboekitem(ctx, id, { titel: tekst(fd, "titel"), tekst: tekst(fd, "tekst"), categorie: tekst(fd, "categorie"), vertrouwelijk: tekst(fd, "vertrouwelijk") === "ja" });
   } catch (e) { return { fout: foutBoodschap(e) }; }
   revalidatePath("/logboek");
   revalidatePath(`/logboek/${id}`);

@@ -7,8 +7,10 @@
  * - Bij snelle invoer geen verantwoordelijke, deadline, prioriteit of bestemming.
  * - Bijlagen zijn gewone bestanden met een bestandsgebruik "logboekitem":
  *   één keer opgeslagen, niet gekopieerd.
- * - Zichtbaarheid (VOORSTEL, wacht op bevestiging Rob): met het recht
- *   "logboek.alle_lezen" zie je alle items van het bedrijf, anders enkel je eigen.
+ * - Zichtbaarheid (BESLIST door Rob, 2026-12-08): iedereen met toegang tot
+ *   het bedrijf ziet alle logboekitems, behalve vertrouwelijke. Een
+ *   vertrouwelijk item ziet enkel de auteur en wie "logboek.vertrouwelijk_lezen"
+ *   heeft (preventiemedewerker, bedrijfsadmin, consultant).
  * - Aanvullen: wie "logboek.verwerken" heeft, altijd; de auteur zelf zolang het
  *   item de status Nieuw heeft.
  * - Er is geen verwijderfunctie. Verwijderen, statussen, archivering en
@@ -44,8 +46,8 @@ function controleerBijlagen(bijlagen: NieuwBestand[]) {
   }
 }
 
-export function magAllesZien(ctx: BedrijfsContext): boolean {
-  return heeftRecht(ctx.rol, "logboek.alle_lezen");
+export function magVertrouwelijkZien(ctx: BedrijfsContext): boolean {
+  return heeftRecht(ctx.rol, "logboek.vertrouwelijk_lezen");
 }
 
 function magAanvullen(ctx: BedrijfsContext, item: { aangemaaktDoor: string; status: string }): boolean {
@@ -55,7 +57,9 @@ function magAanvullen(ctx: BedrijfsContext, item: { aangemaaktDoor: string; stat
 
 /** Filter "mag dit item zien", bovenop de bedrijfsfilter. */
 function zichtbaar(ctx: BedrijfsContext): SQL | undefined {
-  return magAllesZien(ctx) ? undefined : eq(logboekitem.aangemaaktDoor, ctx.gebruiker.id);
+  return magVertrouwelijkZien(ctx)
+    ? undefined
+    : or(eq(logboekitem.vertrouwelijk, false), eq(logboekitem.aangemaaktDoor, ctx.gebruiker.id));
 }
 
 /* ------------------------------------------------------------------ */
@@ -72,7 +76,7 @@ export async function maakLogboekitem(
   controleerBijlagen(bijlagen);
   return metNieuweBestanden(ctx, bijlagen, async (tx, bestandIds) => {
     const [r] = await tx.insert(logboekitem).values({
-      bedrijfId: ctx.bedrijf.id, titel: g.titel, tekst: g.tekst, categorie: g.categorie,
+      bedrijfId: ctx.bedrijf.id, titel: g.titel, tekst: g.tekst, categorie: g.categorie, vertrouwelijk: g.vertrouwelijk,
       // jaar en volgnummer zet de databank zelf (trigger); deze waarden worden overschreven.
       jaar: 0, volgnummer: 0,
       aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
@@ -120,6 +124,7 @@ export async function lijstLogboek(ctx: BedrijfsContext, filter: LogboekFilter =
     tx.select({
       id: logboekitem.id, jaar: logboekitem.jaar, volgnummer: logboekitem.volgnummer,
       titel: logboekitem.titel, categorie: logboekitem.categorie, status: logboekitem.status,
+      vertrouwelijk: logboekitem.vertrouwelijk,
       aangemaaktOp: logboekitem.aangemaaktOp, aangemaaktDoor: logboekitem.aangemaaktDoor, auteur: user.name,
       bijlagen: sql<number>`(select count(*)::int from bestand_gebruik g
         where g.eigenaar_type = ${EIGENAAR_LOGBOEK} and g.eigenaar_id = ${logboekitem.id}::text
@@ -198,7 +203,8 @@ export async function wijzigLogboekitem(ctx: BedrijfsContext, id: string, invoer
   const g = controleerInvoer(invoer);
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const item = await itemVoorWijziging(tx, ctx, id);
-    if (item.titel === g.titel && item.tekst === g.tekst && item.categorie === g.categorie) return;
+    if (item.titel === g.titel && item.tekst === g.tekst && item.categorie === g.categorie
+      && item.vertrouwelijk === g.vertrouwelijk) return;
     const nu = new Date();
     await tx.update(logboekitem)
       .set({ ...g, gewijzigdOp: nu, gewijzigdDoor: ctx.gebruiker.id, laatsteActiviteitOp: nu })

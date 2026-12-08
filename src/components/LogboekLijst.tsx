@@ -2,7 +2,7 @@ import Link from "next/link";
 import { categorieNaam, logboekNummer, STATUS_NAMEN } from "@/kern/logboek-regels";
 
 export interface LogboekRij {
-  id: string; jaar: number; volgnummer: number; titel: string; categorie: string | null; status: string;
+  id: string; jaar: number; volgnummer: number; titel: string; categorie: string | null; status: string; vertrouwelijk: boolean;
   aangemaaktOp: Date; auteur: string; bijlagen: number;
 }
 
@@ -21,6 +21,7 @@ export function LogboekLijst({ items, metAuteur = true }: { items: LogboekRij[];
             <td className="nowrap">{logboekNummer(i)}</td>
             <td>
               <Link href={`/logboek/${i.id}`}>{i.titel}</Link>
+              {i.vertrouwelijk && <> <span className="badge badge-vertrouwelijk">Vertrouwelijk</span></>}
               {i.bijlagen > 0 && <span className="uitleg"> · {i.bijlagen} bijlage{i.bijlagen > 1 ? "n" : ""}</span>}
             </td>
             <td>{categorieNaam(i.categorie)}</td>

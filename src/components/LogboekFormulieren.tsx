@@ -43,6 +43,15 @@ function Categoriekeuze({ waarde }: { waarde?: string | null }) {
   );
 }
 
+function Vertrouwelijkvak({ waarde }: { waarde?: boolean }) {
+  return (
+    <label className="vinkje">
+      <input type="checkbox" name="vertrouwelijk" value="ja" defaultChecked={!!waarde} />
+      <span>Vertrouwelijk <span className="uitleg">(bv. persoonsgegevens of details van een ongeval): enkel jij en de preventieverantwoordelijken zien dit item</span></span>
+    </label>
+  );
+}
+
 function Resultaat({ staat, lokaal }: { staat: ActieStaat | null; lokaal: string | null }) {
   const fout = lokaal ?? staat?.fout;
   return (
@@ -88,6 +97,7 @@ export function SnelleInvoer({ actie, bedrijfId, regels }: { actie: Actie; bedri
         <input ref={titel} name="titel" required maxLength={MAX_TITEL} autoComplete="off"
           placeholder="Bv. Losliggende kabel in gang 3" />
       </label>
+      <Vertrouwelijkvak />
       <details>
         <summary>Meer toevoegen: tekst, categorie, bestanden</summary>
         <div className="formulier">
@@ -106,7 +116,7 @@ export function SnelleInvoer({ actie, bedrijfId, regels }: { actie: Actie; bedri
 
 /** Titel, tekst en categorie van een bestaand item aanvullen. */
 export function LogboekBewerken({ actie, bedrijfId, item }: {
-  actie: Actie; bedrijfId: string; item: { id: string; titel: string; tekst: string | null; categorie: string | null };
+  actie: Actie; bedrijfId: string; item: { id: string; titel: string; tekst: string | null; categorie: string | null; vertrouwelijk: boolean };
 }) {
   const [staat, verstuur, bezig] = useActionState(actie, null);
   return (
@@ -120,6 +130,7 @@ export function LogboekBewerken({ actie, bedrijfId, item }: {
         <textarea name="tekst" rows={6} maxLength={MAX_TEKST} defaultValue={item.tekst ?? ""} />
       </label>
       <Categoriekeuze waarde={item.categorie} />
+      <Vertrouwelijkvak waarde={item.vertrouwelijk} />
       <button type="submit" disabled={bezig} className="knop">{bezig ? "Even geduld…" : "Wijzigingen bewaren"}</button>
       <Resultaat staat={staat} lokaal={null} />
     </form>

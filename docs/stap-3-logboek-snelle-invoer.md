@@ -1,6 +1,6 @@
 # Stap 3: logboek met snelle invoer
 
-Versie 0.1, 8 december 2026. Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt.
+Versie 0.2, 8 december 2026. Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt.
 
 Afbakening volgens het fundamentdocument (§3, stap 3): beginscherm met snelle invoer (titel, tekst, categorie, bijlagen), logboeklijst, detail, aanvullen, zoeken en filteren. Dashboard en agenda blijven lege vakken. Klaar wanneer: een item met alleen een titel bewaard wordt, zonder titel niets bewaard wordt (ook niet met bijlage), en zoeken enkel items van het actieve bedrijf vindt.
 
@@ -26,6 +26,7 @@ Niet in deze stap (wel voorbereid): statussen wijzigen, archivering, koppelingen
 | titel | Verplicht, max. 200 tekens. |
 | tekst | Optioneel, max. 20.000 tekens. |
 | categorie | Optioneel. |
+| vertrouwelijk | Ja/nee, standaard nee. Zie "Rechten en zichtbaarheid". |
 | bronkanaal | `web` nu. Voorzien: `app`, `spraak`, `import` (latere werknemersapp en spraakherkenning). |
 | status | Nieuw, In verwerking, Verwerkt. In deze stap altijd Nieuw; wijzigen komt in stap 4. |
 | aangemaakt op/door | Registratietijdstip en auteur. Onveranderlijk. |
@@ -38,23 +39,27 @@ Niet in deze stap (wel voorbereid): statussen wijzigen, archivering, koppelingen
 
 ## Rechten en zichtbaarheid
 
-**[VOORSTEL, voorgelegd aan Rob]** (fundament §5 vraag 4): via snelle invoer kan iemand een ongeval met gevoelige details ingeven. Daarom:
+**[VASTGELEGD door Rob, 8/12/2026]** Iedereen met toegang tot het bedrijf ziet alle logboekitems, behalve items die als **vertrouwelijk** gemarkeerd zijn.
+
+- Bij snelle invoer staat onder de titel een vinkje "Vertrouwelijk" (bv. persoonsgegevens of details van een ongeval). Het blijft optioneel.
+- Een vertrouwelijk item zien enkel de invoerder en wie het recht `logboek.vertrouwelijk_lezen` heeft: preventiemedewerker, bedrijfsadmin en consultant. **[VOORSTEL]** welke rollen dit recht krijgen.
+- Voor anderen bestaat het item niet: niet in de lijst, niet in zoekresultaten, en via een rechtstreekse link "niet gevonden". De bijlagen openen ook niet.
+- Het vinkje kan later aan- of afgezet worden door wie het item mag aanvullen.
 
 | Rol | Zien | Aanvullen |
 |---|---|---|
-| Gebruiker | Enkel eigen items | Eigen items, zolang ze de status Nieuw hebben |
-| Preventiemedewerker | Alle items van het bedrijf | Alle items |
-| Bedrijfsadmin, consultant | Alle items van het bedrijf | Alle items |
+| Gebruiker | Alle items, behalve vertrouwelijke van anderen | Eigen items, zolang ze de status Nieuw hebben |
+| Preventiemedewerker | Alle items, ook vertrouwelijke | Alle items |
+| Bedrijfsadmin, consultant | Alle items, ook vertrouwelijke | Alle items |
 
-- Nieuw recht `logboek.alle_lezen` (preventiemedewerker, admin, consultant).
-- Een item dat je niet mag zien, geeft "niet gevonden", ook via een rechtstreekse link. We verklappen niet dat het bestaat.
-- Bijlagen: wie een item mag zien, kan ook de bijlagen openen, ook als een verwerker ze toevoegde. Wie het item niet mag zien, opent de bijlage ook niet.
-- De bedrijfsscheiding zit in de databank (rijbeveiliging). De zichtbaarheid per rol binnen een bedrijf controleert de app bij elke opvraging en wijziging (getest).
+- Bijlagen: wie een item mag zien, kan ook de bijlagen openen, ook als iemand anders ze toevoegde.
+- De bedrijfsscheiding zit in de databank (rijbeveiliging). De zichtbaarheid binnen een bedrijf controleert de app bij elke opvraging en wijziging (getest).
+- **[VRAAG]** voor stap 10 (meldingen): krijgt de bedrijfsadmin automatisch toegang tot vertrouwelijke items en ongevalsdetails, of moet dat apart toegekend worden (fundament §5 vraag 8)? Nu: automatisch.
 
-## Voorstellen om te bevestigen
+## Beslissingen en voorstellen
 
-1. **Categorieën [VOORSTEL]:** Vaststelling, Idee of voorstel, Incident of ongeval, Melding, Vraag, Agendapunt, Andere. In stap 4 worden ze per bedrijf instelbaar.
-2. **Bijlagen per keer [VOORSTEL]:** maximaal 10 bestanden en samen 100 MB; elk bestand blijft maximaal 25 MB (beslist in stap 2).
+1. **Categorieën [VASTGELEGD]:** Vaststelling, Suggestie, Incident of ongeval, Melding, Vraag, Agendapunt, Andere. In stap 4 worden ze per bedrijf instelbaar.
+2. **Bijlagen per keer [VASTGELEGD]:** maximaal 10 bestanden en samen 100 MB; elk bestand blijft maximaal 25 MB.
 3. **Aanvullen door de melder** enkel zolang het item Nieuw is. Daarna enkel door een verwerker, zodat wat beoordeeld wordt niet meer ongemerkt verschuift.
 
 ## Hoe kan je het proberen?
@@ -64,17 +69,17 @@ Niet in deze stap (wel voorbereid): statussen wijzigen, archivering, koppelingen
 3. Open **Meer toevoegen**, vul tekst en categorie in en kies een foto of pdf. Bewaar en open het item via de link.
 4. Probeer zonder titel te bewaren, ook met een bijlage: dat lukt niet.
 5. Ga naar **Logboek**, zoek op een woord of op het nummer, filter op categorie.
-6. Geef een tweede account de rol Gebruiker. Dat account ziet enkel zijn eigen items; jij als admin ziet alles.
+6. Bewaar een item met het vinkje "Vertrouwelijk". Geef een tweede account de rol Gebruiker: dat account ziet je gewone items wel, het vertrouwelijke niet. Jij als admin ziet alles.
 7. Wijzig een item en bekijk daarna **Activiteitenlog**: titel oud en nieuw staan erin.
 
 ## Wat getest is
 
-Automatische tests (tests/logboek.test.ts, 19 tests; in totaal 54 tests groen): titel verplicht (app en databank), geen bijlage zonder titel, alles-of-niets bij een fout bestand, unieke nummers bij gelijktijdige invoer, nummers per bedrijf, zichtbaarheid per rol, zoeken enkel in het actieve bedrijf, aanvullen per rol en status, activiteitenlog, onveranderlijk nummer en auteur, geen verwijderrecht, rijbeveiliging, bijlagen toevoegen/loskoppelen en openen. Daarnaast in de browser nagelopen: snelle invoer met en zonder bijlage, detail, zoeken als admin.
+Automatische tests (tests/logboek.test.ts, 20 tests; in totaal 55 tests groen): titel verplicht (app en databank), geen bijlage zonder titel, alles-of-niets bij een fout bestand, unieke nummers bij gelijktijdige invoer, nummers per bedrijf, zichtbaarheid van vertrouwelijke items (lijst, zoeken, detail en bijlagen), zoeken enkel in het actieve bedrijf, aanvullen per rol en status, activiteitenlog, onveranderlijk nummer en auteur, geen verwijderrecht, rijbeveiliging, bijlagen toevoegen/loskoppelen en openen. Daarnaast in de browser nagelopen: snelle invoer met en zonder bijlage, detail, zoeken als admin.
 
 ## Wat ontbreekt nog
 
 - Verwerken (statussen), koppelen, archiveren, verwijderen, jaarcijfers en categoriebeheer: stap 4.
-- "Vertrouwelijk" markeren en afgeschermde gevoelige gegevens: afhankelijk van Robs antwoord op de zichtbaarheidsvraag, en uitgebreid in stap 10 (meldingen).
+- Fijnere afscherming van gevoelige gegevens binnen een item (bv. enkel de ongevalsdetails afschermen): stap 10 (meldingen).
 - Foto rechtstreeks met de camera, fotoannotaties en mobiele invoer: later (werknemersapp).
 - Inhoudelijke historiek voor gebruikers ("wie wijzigde wat" zichtbaar bij het item): stap 4. Nu enkel in het technisch log voor admins.
 - Paginering: de lijst toont de 200 recentste resultaten.

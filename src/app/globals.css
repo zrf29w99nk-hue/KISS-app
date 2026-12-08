@@ -71,3 +71,6 @@ textarea { font: inherit; padding: .45rem .55rem; border: 1px solid var(--rand);
 .bijlagen { padding-left: 1.1rem; }
 .bijlagen li { margin: .3rem 0; }
 .formulier-rij.inline { display: inline-flex; margin-left: .5rem; }
+.vinkje { display: flex !important; grid-template-columns: none; align-items: flex-start; gap: .45rem; }
+.vinkje input { margin-top: .2rem; }
+.badge-vertrouwelijk { background: #fde2e1; color: #8a1c1f; }

@@ -24,13 +24,13 @@ describe("invoercontrole logboek", () => {
   it("titel is verplicht; spaties alleen tellen niet", () => {
     expect(() => controleerInvoer({ titel: "" })).toThrow(/titel/);
     expect(() => controleerInvoer({ titel: "   \n " })).toThrow(/titel/);
-    expect(controleerInvoer({ titel: "  Losse   tegel  " })).toEqual({ titel: "Losse tegel", tekst: null, categorie: null });
+    expect(controleerInvoer({ titel: "  Losse   tegel  " })).toEqual({ titel: "Losse tegel", tekst: null, categorie: null, vertrouwelijk: false });
   });
 
   it("weigert onbekende categorieën en te lange titels", () => {
     expect(() => controleerInvoer({ titel: "x", categorie: "verzonnen" })).toThrow(KisFout);
     expect(() => controleerInvoer({ titel: "x".repeat(201) })).toThrow(/te lang/);
-    expect(controleerInvoer({ titel: "x", categorie: "idee" }).categorie).toBe("idee");
+    expect(controleerInvoer({ titel: "x", categorie: "suggestie" }).categorie).toBe("suggestie");
   });
 
   it("maakt leesbare nummers", () => {
@@ -124,15 +124,31 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
     expect(b.nummer).toMatch(/-0001$/);
   });
 
-  it("gewone gebruiker ziet enkel eigen items; preventiemedewerker en admin zien alles", async () => {
-    const eigen = await lijstLogboek(await ctx(gewoneA, A));
-    expect(eigen.length).toBeGreaterThan(0);
-    expect(eigen.every((i) => i.aangemaaktDoor === gewoneA.id)).toBe(true);
-    const vanAnder = (await lijstLogboek(await ctx(gewoneA2, A)))[0];
-    expect(await haalLogboekitem(await ctx(gewoneA, A), vanAnder.id)).toBeNull();
-    const prev = await lijstLogboek(await ctx(prevA, A));
-    expect(new Set(prev.map((i) => i.aangemaaktDoor))).toEqual(new Set([gewoneA.id, gewoneA2.id]));
-    expect((await lijstLogboek(await ctx(adminA, A))).length).toBe(prev.length);
+  it("iedereen ziet alle gewone items; een vertrouwelijk item enkel de auteur en verwerkers", async () => {
+    const geheim = await maakLogboekitem(await ctx(gewoneA2, A),
+      { titel: "Ongeval Jan, snijwonde", vertrouwelijk: true }, [{ naam: "verslag.pdf", inhoud: PDF }]);
+    const lijstA = await lijstLogboek(await ctx(gewoneA, A));
+    expect(lijstA.some((i) => i.aangemaaktDoor === gewoneA2.id)).toBe(true); // gewone items van een ander: zichtbaar
+    expect(lijstA.some((i) => i.id === geheim.id)).toBe(false);
+    expect(await haalLogboekitem(await ctx(gewoneA, A), geheim.id)).toBeNull();
+    expect((await lijstLogboek(await ctx(gewoneA, A), { zoek: "snijwonde" })).length).toBe(0);
+    // De bijlage van een vertrouwelijk item opent ook niet.
+    const bijlage = (await haalLogboekitem(await ctx(gewoneA2, A), geheim.id))!.bijlagen[0].bestandId;
+    expect(await bestandVoorDownload(await ctx(gewoneA, A), bijlage)).toBeNull();
+    expect(await bestandVoorDownload(await ctx(gewoneA2, A), bijlage)).not.toBeNull();
+    // Auteur, preventiemedewerker en admin zien het wel.
+    expect((await haalLogboekitem(await ctx(gewoneA2, A), geheim.id))?.vertrouwelijk).toBe(true);
+    expect(await haalLogboekitem(await ctx(prevA, A), geheim.id)).not.toBeNull();
+    expect((await lijstLogboek(await ctx(adminA, A))).some((i) => i.id === geheim.id)).toBe(true);
+  });
+
+  it("vertrouwelijk aan- of afzetten via aanvullen; daarna zichtbaar of niet", async () => {
+    const r = await maakLogboekitem(await ctx(gewoneA2, A), { titel: "Eerst gewoon" });
+    expect(await haalLogboekitem(await ctx(gewoneA, A), r.id)).not.toBeNull();
+    await wijzigLogboekitem(await ctx(gewoneA2, A), r.id, { titel: "Eerst gewoon", vertrouwelijk: true });
+    expect(await haalLogboekitem(await ctx(gewoneA, A), r.id)).toBeNull();
+    await wijzigLogboekitem(await ctx(prevA, A), r.id, { titel: "Eerst gewoon", vertrouwelijk: false });
+    expect(await haalLogboekitem(await ctx(gewoneA, A), r.id)).not.toBeNull();
   });
 
   it("zoeken vindt enkel items binnen het actieve bedrijf", async () => {
@@ -163,7 +179,7 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
     const r = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Eerste versie" });
     await wijzigLogboekitem(await ctx(gewoneA, A), r.id, { titel: "Tweede versie", tekst: "Meer uitleg", categorie: "vaststelling" });
     expect((await haalLogboekitem(await ctx(gewoneA, A), r.id))?.titel).toBe("Tweede versie");
-    await expect(wijzigLogboekitem(await ctx(gewoneA2, A), r.id, { titel: "Kaping" })).rejects.toThrow(/Onbekend/);
+    await expect(wijzigLogboekitem(await ctx(gewoneA2, A), r.id, { titel: "Kaping" })).rejects.toThrow(/niet aanvullen/);
     await wijzigLogboekitem(await ctx(prevA, A), r.id, { titel: "Derde versie" });
     const item = await haalLogboekitem(await ctx(adminA, A), r.id);
     expect(item?.titel).toBe("Derde versie");
@@ -222,8 +238,8 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
     expect(item?.bijlagen.map((b) => b.naam)).toEqual(["door-verwerker.pdf"]);
     const bestandId = item!.bijlagen[0].bestandId;
     expect(await bestandVoorDownload(await ctx(gewoneA, A), bestandId)).not.toBeNull();
-    // Een andere gewone gebruiker ziet het item niet en opent het bestand dus ook niet.
-    expect(await bestandVoorDownload(await ctx(gewoneA2, A), bestandId)).toBeNull();
+    // Een gewoon (niet-vertrouwelijk) item: ook een collega kan de bijlage openen.
+    expect(await bestandVoorDownload(await ctx(gewoneA2, A), bestandId)).not.toBeNull();
 
     await verwijderBijlage(await ctx(gewoneA, A), r.id, item!.bijlagen[0].gebruikId);
     item = await haalLogboekitem(await ctx(gewoneA, A), r.id);
@@ -236,7 +252,7 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
   it("een andere gebruiker kan geen bijlage toevoegen aan andermans item; niets wordt opgeslagen", async () => {
     const r = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Van A" });
     const voor = await aantal("select count(*) n from bestand");
-    await expect(voegBijlagenToe(await ctx(gewoneA2, A), r.id, [{ naam: "x.png", inhoud: PNG }])).rejects.toThrow(/Onbekend/);
+    await expect(voegBijlagenToe(await ctx(gewoneA2, A), r.id, [{ naam: "x.png", inhoud: PNG }])).rejects.toThrow(/niet aanvullen/);
     expect(await aantal("select count(*) n from bestand")).toBe(voor);
   });
 });
