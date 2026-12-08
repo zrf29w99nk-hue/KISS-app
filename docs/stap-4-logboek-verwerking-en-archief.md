@@ -1,6 +1,6 @@
 # Stap 4: logboek, verwerking, archief en jaarcijfers
 
-Versie 0.1, 8 december 2026. Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt.
+Versie 0.2, 8 december 2026 (antwoorden van Rob verwerkt). Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt.
 
 Afbakening volgens het fundamentdocument (§3, stap 4): statussen, gebeurtenissenhistoriek, koppelvoorbereiding, archivering (handmatig en automatisch), herstel, verwijderregels en jaarcijfers. Klaar wanneer: de jaarcijfers kloppen op een testset met gekende uitkomst en archiveren de achterstand niet verandert. Beide zijn getest.
 
@@ -28,7 +28,7 @@ Niet in deze stap: definitieve verwijdering en bewaarbeheer, de wekelijkse herin
 - Fysiek verwijderen blijft voor de app technisch onmogelijk (zoals in stap 3).
 - Nieuwe tabellen hebben rijbeveiliging per bedrijf en staan in het technisch activiteitenlog.
 
-## Jaarcijfers: definities **[VOORSTEL, te bevestigen]**
+## Jaarcijfers: definities **[VOORSTEL; punt "later verwijderd telt mee als nieuw" VASTGELEGD door Rob, 8/12/2026]**
 
 Voor jaar J, per bedrijf, in Belgische tijd, berekend uit de historiek (niet uit de huidige toestand):
 
@@ -54,14 +54,14 @@ Vertrouwelijke items tellen mee (enkel aantallen). Een vaste testset over drie j
 | Jaarcijfers | Nee | Ja | Ja |
 | Archieftermijn instellen | Nee | Nee | Ja |
 
-**[VOORSTEL]** voor verwijderen en de archieftermijn. De bestaande regels voor vertrouwelijke items blijven gelden; een verwijderd item is voor een gewone gebruiker volledig onzichtbaar, ook de bijlagen.
+**[VASTGELEGD door Rob, 8/12/2026]** verwijderen: de melder een eigen item zolang het Nieuw is, een verwerker elk niet-gekoppeld item. **[VOORSTEL]** de archieftermijn. De bestaande regels voor vertrouwelijke items blijven gelden; een verwijderd item is voor een gewone gebruiker volledig onzichtbaar, ook de bijlagen.
 
 ## Vragen aan Rob
 
-1. **Jaarcijfers.** Kloppen de definities hierboven voor jouw rapportering? Vooral: telt een later verwijderd item mee als nieuwe registratie van dat jaar (nu: ja, met een aparte teller "Verwijderd")?
-2. **Verwijderen.** Akkoord dat de melder een eigen item mag verwijderen zolang het Nieuw is, en een verwerker elk niet-gekoppeld item (met ongedaan maken)?
+1. **Jaarcijfers.** BEANTWOORD (8/12/2026): een later verwijderd item telt mee als nieuwe registratie van dat jaar, met een aparte teller "Verwijderd".
+2. **Verwijderen.** BEANTWOORD (8/12/2026): akkoord, de melder zolang Nieuw, een verwerker elk niet-gekoppeld item.
 3. **Archief.** Akkoord dat een gearchiveerd item pas na herstel aangevuld of verwerkt kan worden, en dat een nieuwe koppeling het automatisch herstelt?
-4. **Categoriebeheer per bedrijf** stond in het fundament bij stap 4. Ik heb het bewust nog niet gebouwd om deze stap overzichtelijk te houden. Voorstel: als kleine stap 4b, of samen met het bedrijfsprofiel (stap 5)?
+4. **Categoriebeheer per bedrijf.** BEANTWOORD (8/12/2026): samen met het bedrijfsprofiel (stap 5).
 5. **Toelichting bij Verwerkt** is nu optioneel. Wil je die verplicht maken ("welke vervolgstap")?
 6. **Hoofdstukinstellingen** (fundament §5 vraag 7): mag een preventiemedewerker de logboekinstellingen beheren, of enkel admin en consultant (nu)?
 
@@ -84,7 +84,7 @@ Automatische tests (`tests/logboek-verwerking.test.ts`, 18 tests; in totaal 73 t
 - Definitieve verwijdering en bewaarbeheer (bewust niet gebouwd; termijnen nog te bepalen en juridisch te valideren).
 - Wekelijkse herinnering aan nog te verwerken items (bewust niet gebouwd).
 - Een scherm om te koppelen: komt met meldingen (stap 10), acties (stap 8) en agenda (stap 9).
-- Categoriebeheer per bedrijf (vraag 4).
+- Categoriebeheer per bedrijf: komt samen met het bedrijfsprofiel (stap 5).
 - Een dagelijkse taak op de server voor `npm run kis:archiveer` (wanneer KIS online gaat). Lokaal volstaat de controle bij het openen.
 - Export van de jaarcijfers (stap 14).
 - Next.js meldt in ontwikkelmodus dat pagina's sneller kunnen laden met laadschermen; dat gold al vóór deze stap en raakt de werking niet.
