@@ -11,8 +11,9 @@ import postgres from "postgres";
 let client: ReturnType<typeof postgres> | undefined;
 
 export function getDb() {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("DATABASE_URL is niet ingesteld.");
+  // Clever Cloud levert POSTGRESQL_ADDON_URI; elders gebruiken we DATABASE_URL.
+  const url = process.env.DATABASE_URL ?? process.env.POSTGRESQL_ADDON_URI;
+  if (!url) throw new Error("Geen databank ingesteld (DATABASE_URL of POSTGRESQL_ADDON_URI).");
   client ??= postgres(url, { max: 5 });
   return drizzle(client);
 }
