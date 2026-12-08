@@ -1,15 +1,25 @@
 import { notFound } from "next/navigation";
 import { MODULES, vindModule, statusLabel } from "@/modules/registry";
+import { actiefBedrijf } from "@/kern/sessie";
+import { moduleBeschikbaar } from "@/kern/toegang";
 
 export function generateStaticParams() {
   return MODULES.map((m) => ({ module: m.slug }));
 }
 
-
 export default async function ModulePagina({ params }: { params: Promise<{ module: string }> }) {
   const { module } = await params;
   const m = vindModule(module);
   if (!m) notFound();
+  const ctx = await actiefBedrijf();
+  if (m.fase === 1 && !(await moduleBeschikbaar(ctx, m.slug))) {
+    return (
+      <>
+        <h1>{m.naam}</h1>
+        <p className="melding">Deze module zit niet in het abonnement van {ctx.bedrijf.naam}.</p>
+      </>
+    );
+  }
   return (
     <>
       <h1>{m.naam} <span className="badge">{statusLabel(m.status)}</span></h1>

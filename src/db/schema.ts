@@ -1,6 +1,114 @@
 /**
- * Databankstructuur. Bewust nog leeg in stap 0.
- * Stap 1 voegt bedrijven, accounts, toegang en rollen toe, telkens via een
- * genummerde migratie in de map drizzle/.
+ * Databankstructuur.
+ *
+ * Stap 1: accounts (via de inlogbibliotheek Better Auth), bedrijven, toegang
+ * per bedrijf met rol, en modules per bedrijf.
+ *
+ * Regels:
+ * - Elk bedrijfsgegeven hangt aan precies één bedrijf (bedrijf_id).
+ * - Gebruikersaccounts zijn het enige gedeelde gegeven tussen bedrijven.
+ * - Niets wordt hard verwijderd: toegang wordt ingetrokken (met wie en wanneer),
+ *   verwijzingen blokkeren verwijderen ("restrict").
+ * - Rijbeveiliging (Row Level Security) staat in de migratie 0001_rijbeveiliging.sql.
  */
-export {};
+import { sql } from "drizzle-orm";
+import {
+  boolean, index, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid,
+} from "drizzle-orm/pg-core";
+
+/* ---------- Accounts (tabellen zoals Better Auth ze verwacht) ---------- */
+
+export const user = pgTable("auth_user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("email_verified").notNull().default(false),
+  image: text("image"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  /** KIS-beheerder: mag bedrijven aanmaken en modules (abonnement) instellen. Geeft géén toegang tot bedrijfsgegevens. */
+  kisBeheerder: boolean("kis_beheerder").notNull().default(false),
+  /** Moet bij de volgende aanmelding eerst een eigen wachtwoord kiezen. */
+  wachtwoordWijzigen: boolean("wachtwoord_wijzigen").notNull().default(false),
+  /** Account geblokkeerd voor heel KIS (los van toegang per bedrijf). */
+  geblokkeerd: boolean("geblokkeerd").notNull().default(false),
+});
+
+export const session = pgTable("auth_session", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+}, (t) => [index("auth_session_user_idx").on(t.userId)]);
+
+export const account = pgTable("auth_account", {
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("auth_account_user_idx").on(t.userId)]);
+
+export const verification = pgTable("auth_verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("auth_verification_identifier_idx").on(t.identifier)]);
+
+/* ---------- Bedrijven en toegang ---------- */
+
+/** Een klantbedrijf. Het volledige bedrijfsprofiel volgt in stap 5 en 7. */
+export const bedrijf = pgTable("bedrijf", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  naam: text("naam").notNull(),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+});
+
+/**
+ * Expliciete toegang: "account X werkt in bedrijf Y met rol Z".
+ * Een rolwijziging trekt de oude toegang in en maakt een nieuwe aan, zodat de
+ * historiek bewaard blijft. Hoogstens één actieve toegang per account en bedrijf.
+ */
+export const toegang = pgTable("toegang", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  gebruikerId: text("gebruiker_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  rol: text("rol").notNull(),
+  toegekendOp: timestamp("toegekend_op", { withTimezone: true }).notNull().defaultNow(),
+  toegekendDoor: text("toegekend_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  ingetrokkenOp: timestamp("ingetrokken_op", { withTimezone: true }),
+  ingetrokkenDoor: text("ingetrokken_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  uniqueIndex("toegang_een_actieve_per_bedrijf").on(t.bedrijfId, t.gebruikerId).where(sql`${t.ingetrokkenOp} is null`),
+  index("toegang_gebruiker_idx").on(t.gebruikerId),
+]);
+
+/**
+ * Modules in het abonnement van een bedrijf. Basismodules zijn altijd
+ * beschikbaar en staan hier niet in. Ontbreekt een rij, dan staat de module uit.
+ */
+export const bedrijfModule = pgTable("bedrijf_module", {
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  moduleSlug: text("module_slug").notNull(),
+  actief: boolean("actief").notNull(),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [primaryKey({ columns: [t.bedrijfId, t.moduleSlug] })]);

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { Navigatie } from "@/components/Navigatie";
+import { Kopbalk } from "@/components/Kopbalk";
 
 export const metadata: Metadata = {
   title: "KIS – Keep It Safe",
@@ -14,16 +16,19 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <header className="kop">
           <strong className="logo">KIS</strong>
           <span className="sub">Keep It Safe</span>
-          {/* Vanaf stap 1: hier staat altijd het actieve bedrijf. */}
-          <span className="actief-bedrijf" title="Bedrijfskeuze volgt in stap 1">
-            Actief bedrijf: <em>nog geen (stap 1)</em>
-          </span>
+          <Suspense fallback={<span className="actief-bedrijf">…</span>}>
+            <Kopbalk />
+          </Suspense>
         </header>
         <div className="omhulsel">
-          <Navigatie />
-          <main className="inhoud">{children}</main>
+          <Suspense fallback={<nav className="nav" />}>
+            <Navigatie />
+          </Suspense>
+          <main className="inhoud">
+            <Suspense fallback={<p>Laden…</p>}>{children}</Suspense>
+          </main>
         </div>
-        <footer className="voet">Ontwikkelversie (stap 0). Geen echte gegevens invoeren.</footer>
+        <footer className="voet">Ontwikkelversie (stap 1). Enkel testgegevens invoeren, geen echte bedrijfs- of persoonsgegevens.</footer>
       </body>
     </html>
   );
