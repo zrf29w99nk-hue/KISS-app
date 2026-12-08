@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KIS – Keep It Safe
 
-## Getting Started
+Webapplicatie voor het organiseren en opvolgen van het preventiebeleid van Belgische bedrijven.
 
-First, run the development server:
+**Status: stap 0, technisch skelet.** Er is nog geen bruikbare functionaliteit en er mogen geen echte gegevens worden ingevoerd.
+
+Ontwerpkeuzes en bouwvolgorde: zie `03_Functioneel_ontwerp/KIS_Fundament_en_bouwvolgorde_2026-12-08_v0.1.md` in de projectmap.
+
+## Technische basis
+
+- TypeScript, Next.js (App Router), React
+- PostgreSQL via Drizzle ORM, met genummerde migraties in `drizzle/`
+- Vitest voor automatische tests; GitHub Actions voert bij elke wijziging lint, typecontrole, tests en build uit
+
+## Structuur
+
+| Map | Inhoud |
+|---|---|
+| `src/modules/registry.ts` | Centrale lijst van hoofdstukken (fase, status, basismodule) |
+| `src/app/` | Schermen en serverroutes |
+| `src/db/` | Databankverbinding en -structuur |
+| `tests/` | Automatische tests |
+
+## Lokaal starten (voor ontwikkelaars)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # vul DATABASE_URL in
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Controles: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
+Technische gezondheidscontrole: `/api/gezondheid`.

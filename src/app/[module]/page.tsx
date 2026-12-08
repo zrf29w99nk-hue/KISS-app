@@ -1,0 +1,24 @@
+import { notFound } from "next/navigation";
+import { MODULES, vindModule, statusLabel } from "@/modules/registry";
+
+export function generateStaticParams() {
+  return MODULES.map((m) => ({ module: m.slug }));
+}
+
+
+export default async function ModulePagina({ params }: { params: Promise<{ module: string }> }) {
+  const { module } = await params;
+  const m = vindModule(module);
+  if (!m) notFound();
+  return (
+    <>
+      <h1>{m.naam} <span className="badge">{statusLabel(m.status)}</span></h1>
+      <p>{m.omschrijving}</p>
+      <p className="melding">
+        {m.status === "later"
+          ? "Deze module is voorzien voor een latere fase en werkt nog niet."
+          : "Dit hoofdstuk wordt nog gebouwd. Er kan hier nog niets worden ingevoerd of bewaard."}
+      </p>
+    </>
+  );
+}
