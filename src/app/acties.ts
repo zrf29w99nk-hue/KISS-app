@@ -13,13 +13,16 @@ import {
 import {
   kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, vereisRecht, wijzigBedrijfsnaam, wijzigRol, zetModule,
 } from "@/kern/toegang";
-import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand } from "@/kern/bestanden";
+import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand, type NieuwBestand } from "@/kern/bestanden";
+import { maakLogboekitem, verwijderBijlage, voegBijlagenToe, wijzigLogboekitem } from "@/kern/logboek";
 
 export interface ActieStaat {
   fout?: string;
   ok?: string;
   /** Eenmalig getoond tijdelijk wachtwoord voor een nieuw account. */
   nieuwAccount?: { email: string; wachtwoord: string };
+  /** Net bewaard logboekitem (snelle invoer). */
+  nieuwItem?: { id: string; nummer: string };
 }
 
 /**
@@ -200,4 +203,54 @@ export async function wisselTestgebruik(_: ActieStaat | null, fd: FormData): Pro
   } catch (e) { return { fout: foutBoodschap(e) }; }
   revalidatePath("/instellingen/bestanden");
   return { ok: "Bewaard." };
+}
+
+/* ---------- Logboek (stap 3) ---------- */
+
+async function bijlagenUit(fd: FormData): Promise<NieuwBestand[]> {
+  const files = fd.getAll("bijlagen").filter((f): f is File => f instanceof File && f.size > 0);
+  return Promise.all(files.map(async (f) => ({ naam: f.name, inhoud: new Uint8Array(await f.arrayBuffer()) })));
+}
+
+export async function snelleInvoer(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    const r = await maakLogboekitem(ctx,
+      { titel: tekst(fd, "titel"), tekst: tekst(fd, "tekst"), categorie: tekst(fd, "categorie"), vertrouwelijk: tekst(fd, "vertrouwelijk") === "ja" },
+      await bijlagenUit(fd));
+    revalidatePath("/logboek");
+    revalidatePath("/");
+    return { ok: `Bewaard als ${r.nummer}.`, nieuwItem: r };
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+}
+
+export async function bewaarLogboekitem(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const id = tekst(fd, "itemId");
+  try {
+    const ctx = await contextVoorActie(fd);
+    await wijzigLogboekitem(ctx, id, { titel: tekst(fd, "titel"), tekst: tekst(fd, "tekst"), categorie: tekst(fd, "categorie"), vertrouwelijk: tekst(fd, "vertrouwelijk") === "ja" });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/logboek");
+  revalidatePath(`/logboek/${id}`);
+  return { ok: "Wijzigingen bewaard." };
+}
+
+export async function voegBijlagenToeActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const id = tekst(fd, "itemId");
+  try {
+    const ctx = await contextVoorActie(fd);
+    await voegBijlagenToe(ctx, id, await bijlagenUit(fd));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath(`/logboek/${id}`);
+  return { ok: "Bijlagen toegevoegd." };
+}
+
+export async function verwijderBijlageActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const id = tekst(fd, "itemId");
+  try {
+    const ctx = await contextVoorActie(fd);
+    await verwijderBijlage(ctx, id, tekst(fd, "gebruikId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath(`/logboek/${id}`);
+  return { ok: "Bijlage losgekoppeld. Het bestand zelf blijft bewaard." };
 }

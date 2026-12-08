@@ -13,7 +13,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, foreignKey, index, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
+  bigint, boolean, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 /* ---------- Accounts (tabellen zoals Better Auth ze verwacht) ---------- */
@@ -192,4 +192,63 @@ export const bestandGebruik = pgTable("bestand_gebruik", {
   foreignKey({ name: "bestand_gebruik_bestand_fk", columns: [t.bestandId, t.bedrijfId], foreignColumns: [bestand.id, bestand.bedrijfId] }).onDelete("restrict"),
   uniqueIndex("bestand_gebruik_een_actief").on(t.bestandId, t.eigenaarType, t.eigenaarId).where(sql`${t.beeindigdOp} is null`),
   index("bestand_gebruik_eigenaar_idx").on(t.bedrijfId, t.eigenaarType, t.eigenaarId),
+]);
+
+/* ---------- Stap 3: logboek ---------- */
+
+/**
+ * Teller voor leesbare nummers per bedrijf, soort en jaar (bv. LB-2026-0042).
+ * Enkel de databank zelf schrijft hierin (functie kis_volgnummer, migratie
+ * 0005), zodat twee gelijktijdige invoeren nooit hetzelfde nummer krijgen.
+ */
+export const nummerTeller = pgTable("nummer_teller", {
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  soort: text("soort").notNull(),
+  jaar: integer("jaar").notNull(),
+  laatste: integer("laatste").notNull(),
+}, (t) => [primaryKey({ columns: [t.bedrijfId, t.soort, t.jaar] })]);
+
+/**
+ * Logboekitem: de oorspronkelijke registratie (bronregistratie).
+ *
+ * - Enkel de titel is verplicht. Tekst, categorie en bijlagen zijn optioneel.
+ * - Bijlagen zijn gewone bestanden, gekoppeld via bestand_gebruik
+ *   (eigenaar_type "logboekitem"). Geen kopie.
+ * - Nummer (jaar + volgnummer) en registratietijdstip zet de databank zelf en
+ *   ze kunnen niet meer wijzigen: ze dienen later als herkomstvermelding in
+ *   dossiers, ook als het item ooit verdwijnt.
+ * - Verwerkingsstatus staat er al in (altijd "nieuw" in stap 3). Wijzigen van
+ *   status, archivering, koppelingen en gebeurtenissenhistoriek volgen in stap 4.
+ */
+export const logboekitem = pgTable("logboekitem", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** Registratiejaar (Belgische tijd) en volgnummer binnen dat jaar en bedrijf. Gezet door de databank. */
+  jaar: integer("jaar").notNull(),
+  volgnummer: integer("volgnummer").notNull(),
+  titel: text("titel").notNull(),
+  tekst: text("tekst"),
+  /**
+   * Vertrouwelijk: enkel zichtbaar voor de auteur en voor wie vertrouwelijke
+   * logboekitems mag lezen (verwerkers). BESLIST door Rob (2026-12-08): alle
+   * items zijn bedrijfsbreed zichtbaar, behalve vertrouwelijke.
+   */
+  vertrouwelijk: boolean("vertrouwelijk").notNull().default(false),
+  /** Code uit de categorielijst (src/kern/logboek.ts). Beheer per bedrijf volgt in stap 4. */
+  categorie: text("categorie"),
+  /** Hoe het item binnenkwam: web nu; later app, spraak of import. */
+  bronkanaal: text("bronkanaal").notNull().default("web"),
+  /** nieuw, in_verwerking, verwerkt. Wijzigen kan vanaf stap 4. */
+  status: text("status").notNull().default("nieuw"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  /** Laatste inhoudelijke activiteit (bekijken telt niet). Basis voor archivering in stap 4. */
+  laatsteActiviteitOp: timestamp("laatste_activiteit_op", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  unique("logboekitem_id_bedrijf").on(t.id, t.bedrijfId),
+  unique("logboekitem_nummer").on(t.bedrijfId, t.jaar, t.volgnummer),
+  index("logboekitem_bedrijf_idx").on(t.bedrijfId, t.aangemaaktOp),
+  index("logboekitem_auteur_idx").on(t.bedrijfId, t.aangemaaktDoor),
 ]);

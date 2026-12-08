@@ -46,3 +46,31 @@ input, select { font: inherit; padding: .45rem .55rem; border: 1px solid var(--r
 .aanmeldvak { max-width: 420px; }
 .uitleg { color: #5b6570; font-size: .9rem; }
 .logdetails { margin: .25rem 0 0; padding-left: 1rem; font-size: .85rem; }
+
+/* Stap 3: logboek */
+textarea { font: inherit; padding: .45rem .55rem; border: 1px solid var(--rand); border-radius: 6px; resize: vertical; }
+.raster-begin { grid-template-columns: 2fr 1fr 1fr; }
+@media (max-width: 900px) { .raster-begin { grid-template-columns: 1fr; } }
+.vak-invoer { border-color: var(--blauw); border-width: 2px; }
+.snelle-invoer { max-width: none; margin-bottom: 0; }
+.snelle-invoer details summary { cursor: pointer; color: var(--blauw); font-size: .9rem; }
+.verplicht { color: #5b6570; font-size: .8rem; }
+.nowrap { white-space: nowrap; }
+.status { font-size: .8rem; padding: .1rem .45rem; border-radius: 999px; background: #e1e6eb; }
+.status-nieuw { background: #e3eefa; color: #1f4e79; }
+.status-in_verwerking { background: #fff1cc; color: #6b4e00; }
+.status-verwerkt { background: #dff3e4; color: #1e6b33; }
+.filterbalk { display: flex; gap: .75rem; align-items: end; flex-wrap: wrap; margin: 1rem 0; }
+.filterbalk label { display: grid; gap: .2rem; font-size: .9rem; }
+.filterbalk input[name="zoek"] { min-width: 320px; }
+.filterbalk .vinkje { display: flex; align-items: center; gap: .35rem; }
+.kenmerken { display: grid; grid-template-columns: max-content 1fr; gap: .3rem 1rem; }
+.kenmerken dt { color: #5b6570; }
+.kenmerken dd { margin: 0; }
+.vrije-tekst { white-space: pre-wrap; }
+.bijlagen { padding-left: 1.1rem; }
+.bijlagen li { margin: .3rem 0; }
+.formulier-rij.inline { display: inline-flex; margin-left: .5rem; }
+.vinkje { display: flex !important; grid-template-columns: none; align-items: flex-start; gap: .45rem; }
+.vinkje input { margin-top: .2rem; }
+.badge-vertrouwelijk { background: #fde2e1; color: #8a1c1f; }

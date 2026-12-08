@@ -5,8 +5,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   experimental: {
-    // Bestanden worden via een serveractie opgeladen: ruimte voor 25 MB plus formulierrand.
-    serverActions: { bodySizeLimit: "26mb" },
+    // Bestanden worden via een serveractie opgeladen: tot 100 MB bijlagen per keer
+    // (elk bestand max. 25 MB, zie kern/logboek.ts) plus formulierrand.
+    serverActions: { bodySizeLimit: "101mb" },
   },
 };
 
