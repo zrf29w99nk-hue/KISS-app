@@ -15,7 +15,9 @@ interface SessieGebruiker extends Gebruiker { wachtwoordWijzigen: boolean }
  * serveracties die de gebruiker wijzigen (bv. wachtwoord).
  */
 export async function leesSessieVers(): Promise<SessieGebruiker | null> {
-  const s = await getAuth().api.getSession({ headers: await headers() });
+  // Eerst de aanvraag lezen: zo raakt het voorbereiden van pagina's tijdens de build de databank niet.
+  const h = await headers();
+  const s = await getAuth().api.getSession({ headers: h });
   if (!s) return null;
   const u = s.user as typeof s.user & { kisBeheerder?: boolean; wachtwoordWijzigen?: boolean; geblokkeerd?: boolean };
   if (u.geblokkeerd) return null;
