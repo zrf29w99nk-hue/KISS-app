@@ -197,6 +197,25 @@ export async function ontkoppel(ctx: BedrijfsContext, koppelingId: string) {
 
 /* ---------------- Historiek en koppelingen van één item ---------------- */
 
+/**
+ * Leesbare namen van koppeldoelen (hoofdstukken). Wordt aangevuld wanneer die
+ * hoofdstukken gebouwd worden; een onbekend type wordt letterlijk getoond.
+ */
+export const KOPPELTYPE_NAMEN: Record<string, string> = {
+  melding: "Meldingen",
+  actie: "Acties (GPP/JAP)",
+  agenda: "Preventieagenda",
+  inspectie: "Werkplekinspecties",
+  audit: "Interne audit",
+  procedure: "Procedures",
+  document: "Bibliotheek",
+};
+
+/** "Meldingen MEL-2026-0003", of het type zelf als het (nog) onbekend is. */
+export function koppelOmschrijving(k: { type: string; id: string }): string {
+  return `${KOPPELTYPE_NAMEN[k.type] ?? k.type} ${k.id}`.trim();
+}
+
 export const GEBEURTENIS_NAMEN: Record<string, string> = {
   aangemaakt: "Ingevoerd",
   aangevuld: "Aangevuld",
@@ -245,12 +264,12 @@ export async function logboekInstellingen(ctx: BedrijfsContext) {
 }
 
 /**
- * Archieftermijn instellen (dagen zonder activiteit). Enkel bedrijfsadmin of
- * gemachtigde consultant. Een kortere termijn geldt meteen: items die al
+ * Archieftermijn instellen (dagen zonder activiteit). Preventiemedewerker,
+ * bedrijfsadmin of gemachtigde consultant (beslist door Rob, 2026-12-08). Een kortere termijn geldt meteen: items die al
  * langer inactief zijn, worden bij de volgende controle gearchiveerd.
  */
 export async function wijzigArchieftermijn(ctx: BedrijfsContext, dagen: number) {
-  vereisRecht(ctx, "bedrijf.instellingen");
+  vereisRecht(ctx, "logboek.instellingen");
   if (!Number.isInteger(dagen) || dagen < MIN_ARCHIEFTERMIJN || dagen > MAX_ARCHIEFTERMIJN) {
     throw new KisFout(`Kies een termijn tussen ${MIN_ARCHIEFTERMIJN} en ${MAX_ARCHIEFTERMIJN} dagen.`);
   }

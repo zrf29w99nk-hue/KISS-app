@@ -251,8 +251,10 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
       .rejects.toThrow(/activiteit_na_registratie/);
   });
 
-  it("archieftermijn: enkel bedrijfsadmin, binnen grenzen, kortere termijn geldt meteen", async () => {
-    await expect(wijzigArchieftermijn(await ctx(prevA, A), 180)).rejects.toThrow(/geen toegang/i);
+  it("archieftermijn: preventiemedewerker en admin, niet de gewone gebruiker; binnen grenzen; kortere termijn geldt meteen", async () => {
+    await expect(wijzigArchieftermijn(await ctx(gewoneA, A), 180)).rejects.toThrow(/geen toegang/i);
+    await wijzigArchieftermijn(await ctx(prevA, A), 400);
+    expect((await logboekInstellingen(await ctx(gewoneA, A))).archiefNaDagen).toBe(400);
     await expect(wijzigArchieftermijn(await ctx(adminA, A), 5)).rejects.toThrow(/tussen/);
     const r = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Halfjaar stil" });
     await verouder(r.id, 200);
@@ -285,6 +287,20 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
     await expect(koppelLogboekitem(await ctx(adminB, B), r.id, { type: "melding", id: "y" })).rejects.toThrow(/Onbekend/);
     await ontkoppel(await ctx(prevA, A), k);
     expect(await soorten(r.id)).toContain("ontkoppeld");
+  });
+
+  it("bij Verwerkt legt de historiek automatisch vast naar welke hoofdstukken het item gekoppeld is", async () => {
+    const p = await ctx(prevA, A);
+    const r = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Naar melding en actie" });
+    await koppelLogboekitem(p, r.id, { type: "melding", id: "MEL-1" });
+    await koppelLogboekitem(p, r.id, { type: "actie", id: "ACT-1" });
+    await wijzigStatus(p, r.id, "verwerkt");
+    const zonder = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Zonder koppeling" });
+    await wijzigStatus(p, zonder.id, "in_verwerking");
+    await wijzigStatus(p, zonder.id, "verwerkt");
+    const g = async (id: string) => (await historiekVan(p, id))!.gebeurtenissen.filter((x) => x.soort === "status_gewijzigd").map((x) => x.gegevens);
+    expect(await g(r.id)).toEqual([{ koppelingen: [{ type: "melding", id: "MEL-1" }, { type: "actie", id: "ACT-1" }] }]);
+    expect(await g(zonder.id)).toEqual([{}, { koppelingen: [] }]);
   });
 
   /* ---------- Verwijderen ---------- */

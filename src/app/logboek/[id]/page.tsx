@@ -8,7 +8,7 @@ import {
   archiveerActie, bewaarLogboekitem, herstelActie, verwijderBijlageActie, verwijderingOngedaanActie, verwijderLogboekitemActie,
   voegBijlagenToeActie, wijzigStatusActie,
 } from "@/app/acties";
-import { GEBEURTENIS_NAMEN, historiekVan, logboekInstellingen } from "@/kern/logboek-verwerking";
+import { GEBEURTENIS_NAMEN, historiekVan, koppelOmschrijving, logboekInstellingen } from "@/kern/logboek-verwerking";
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { BijlagenToevoegen, LogboekBewerken } from "@/components/LogboekFormulieren";
 import { GeenToegangMelding } from "@/components/GeenToegang";
@@ -20,11 +20,17 @@ const VELD_NAMEN: Record<string, string> = { titel: "titel", tekst: "tekst", cat
 function omschrijving(g: { soort: string; statusVoor: string; statusNa: string; gegevens: unknown }): string {
   const d = (g.gegevens ?? {}) as Record<string, unknown>;
   switch (g.soort) {
-    case "status_gewijzigd": return `${STATUS_NAMEN[g.statusVoor] ?? g.statusVoor} → ${STATUS_NAMEN[g.statusNa] ?? g.statusNa}`;
+    case "status_gewijzigd": {
+      const overgang = `${STATUS_NAMEN[g.statusVoor] ?? g.statusVoor} → ${STATUS_NAMEN[g.statusNa] ?? g.statusNa}`;
+      if (g.statusNa !== "verwerkt" || !Array.isArray(d.koppelingen)) return overgang;
+      // Automatisch vastgelegd bij Verwerkt: naar welke hoofdstukken het item toen gekoppeld was.
+      const doelen = (d.koppelingen as { type: string; id: string }[]).map(koppelOmschrijving);
+      return `${overgang}; verwerkt naar: ${doelen.length ? doelen.join(", ") : "nog geen hoofdstuk gekoppeld"}`;
+    }
     case "aangevuld": return Array.isArray(d.velden) ? d.velden.map((v) => VELD_NAMEN[String(v)] ?? String(v)).join(", ") : "";
     case "bijlage_toegevoegd": case "bijlage_losgekoppeld": return String(d.naam ?? "");
     case "gearchiveerd": return d.automatisch ? "automatisch, na de termijn zonder activiteit" : "";
-    case "gekoppeld": case "ontkoppeld": return `${String(d.type ?? "")} ${String(d.id ?? "")}`.trim();
+    case "gekoppeld": case "ontkoppeld": return koppelOmschrijving({ type: String(d.type ?? ""), id: String(d.id ?? "") });
     default: return "";
   }
 }
@@ -79,7 +85,13 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
       )}
 
       <dl className="kenmerken">
-        <dt>Status</dt><dd><span className={`status status-${item.status}`}>{STATUS_NAMEN[item.status] ?? item.status}</span></dd>
+        <dt>Status</dt><dd><span className={`status status-${item.status}`}>{STATUS_NAMEN[item.status] ?? item.status}</span>
+          {item.status === "verwerkt" && (
+            <span className="uitleg"> · verwerkt naar: {koppelingen.length
+              ? koppelingen.map((k) => k.bronType === "logboekitem" && k.bronId === item.id
+                ? koppelOmschrijving({ type: k.doelType, id: k.doelId }) : koppelOmschrijving({ type: k.bronType, id: k.bronId })).join(", ")
+              : "nog geen hoofdstuk gekoppeld"}</span>
+          )}</dd>
         {item.vertrouwelijk && (
           <><dt>Zichtbaarheid</dt><dd><span className="badge badge-vertrouwelijk">Vertrouwelijk</span> enkel voor de invoerder en de preventieverantwoordelijken</dd></>
         )}
@@ -133,6 +145,7 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
           <h2>Verwerking</h2>
           <p className="uitleg">
             Verwerkt betekent: beoordeeld en de vervolgstap is bepaald. Het betekent niet dat een gekoppelde actie uitgevoerd is.
+            Bij Verwerkt noteert KIS automatisch naar welke hoofdstukken het item gekoppeld is.
           </p>
           <ActieFormulier actie={wijzigStatusActie} knop="Status wijzigen">
             <input type="hidden" name="bedrijfId" value={b} />
@@ -162,7 +175,8 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
         : (
           <ul>
             {koppelingen.map((k) => {
-              const ander = k.bronType === "logboekitem" && k.bronId === item.id ? `${k.doelType} ${k.doelId}` : `${k.bronType} ${k.bronId}`;
+              const ander = k.bronType === "logboekitem" && k.bronId === item.id
+                ? koppelOmschrijving({ type: k.doelType, id: k.doelId }) : koppelOmschrijving({ type: k.bronType, id: k.bronId });
               return <li key={k.id}>{ander} <span className="uitleg">· sinds {tijd(k.gekoppeldOp)}</span></li>;
             })}
           </ul>

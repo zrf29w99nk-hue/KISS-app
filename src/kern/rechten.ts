@@ -29,6 +29,11 @@ export const RECHTEN = [
   "logboek.vertrouwelijk_lezen",
   /** Alle logboekitems aanvullen; vanaf stap 4 ook verwerken en koppelen. */
   "logboek.verwerken",
+  /**
+   * Hoofdstukinstellingen van het logboek (bv. archieftermijn).
+   * BESLIST door Rob (2026-12-08): ook de preventiemedewerker mag dit.
+   */
+  "logboek.instellingen",
   /** Technisch activiteitenlog bekijken (wie wijzigde wat). */
   "bedrijf.activiteitenlog",
   /** Bestanden opladen (bij logboekitems, dossiers, documenten). */
@@ -45,7 +50,7 @@ export type Recht = (typeof RECHTEN)[number];
 const ROL_RECHTEN: Record<Rol, readonly Recht[]> = {
   bedrijfsadmin: RECHTEN,
   consultant: RECHTEN,
-  preventiemedewerker: ["logboek.invoeren", "logboek.vertrouwelijk_lezen", "logboek.verwerken", "bestanden.opladen", "bestanden.alle_lezen"],
+  preventiemedewerker: ["logboek.invoeren", "logboek.vertrouwelijk_lezen", "logboek.verwerken", "logboek.instellingen", "bestanden.opladen", "bestanden.alle_lezen"],
   gebruiker: ["logboek.invoeren", "bestanden.opladen"],
 };
 
@@ -59,7 +64,7 @@ export const ROL_NAMEN: Record<Rol, string> = {
 export const ROL_UITLEG: Record<Rol, string> = {
   bedrijfsadmin: "Alles binnen dit bedrijf, ook instellingen, gebruikers en het technisch activiteitenlog.",
   consultant: "Zoals bedrijfsadmin, voor een externe consultant met expliciete toegang tot dit bedrijf.",
-  preventiemedewerker: "Alle logboekitems zien (ook vertrouwelijke), aanvullen en verwerken, alle bestanden van het bedrijf openen. Geen bedrijfsinstellingen.",
+  preventiemedewerker: "Alle logboekitems zien (ook vertrouwelijke), aanvullen en verwerken, logboekinstellingen beheren, alle bestanden van het bedrijf openen. Geen bedrijfsinstellingen.",
   gebruiker: "Logboekitems invoeren en bekijken (vertrouwelijke enkel de eigen), bestanden opladen. Geen bedrijfsinstellingen.",
 };
 
