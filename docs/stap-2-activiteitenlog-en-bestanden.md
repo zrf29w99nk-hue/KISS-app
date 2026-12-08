@@ -1,6 +1,6 @@
 # Stap 2: technisch activiteitenlog en bestandsopslag
 
-Versie 0.1, 8 december 2026. Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt.
+Versie 0.2, 8 december 2026. Legende: **[VASTGELEGD]** keuze van Rob, **[VOORSTEL]** voorstel van Claude (te bevestigen), **[VRAAG]** open punt.
 
 Afbakening volgens het fundamentdocument (§3, stap 2): technisch activiteitenlog (enkel admins) en afgeschermde bestandsopslag per bedrijf met rechtencontrole bij elke download. Klaar wanneer: elke wijziging uit stap 1 in het log staat, en een bestandslink niet werkt voor iemand zonder toegang.
 
@@ -13,7 +13,7 @@ Afbakening volgens het fundamentdocument (§3, stap 2): technisch activiteitenlo
 - **Wat staat erin nu:** bedrijf aangemaakt en hernoemd, toegang gegeven, rol gewijzigd, toegang ingetrokken, modules aan/uit, bestanden opgeladen, gekoppeld, ontkoppeld en verwijderd.
 - **Accounts** (aangemaakt, wachtwoord gewijzigd, KIS-beheerder ja/nee): niet bedrijfsgebonden, dus zichtbaar voor de KIS-beheerder in KIS-beheer en niet voor bedrijven. Wachtwoorden en sleutels worden nooit gelogd, enkel het feit "wachtwoord gewijzigd". **[VOORSTEL]**
 - **Systeem:** wijzigingen zonder aangemelde persoon (bv. het script `kis:beheerder`) staan erin als "Systeem".
-- Bekijken en downloaden worden **niet** gelogd: het log gaat over wijzigingen. Zie open vragen.
+- Bekijken en downloaden worden **niet** gelogd: het log gaat over wijzigingen. **[VASTGELEGD]**
 
 ## Bestandsopslag
 
@@ -52,12 +52,11 @@ Bedrijfsinstellingen > **Bestandsopslag (Test)**, enkel voor beheerders. Dit is 
 - Privé EU-opslag online (bij de overstap naar Clever Cloud). Ook back-ups van de opslagmap.
 - Virusscan op opgeladen bestanden: aan te raden vóór echte klanten.
 - Opslagquotum per bedrijf/abonnement.
-- Logboek van wie gevoelige bestanden bekeek of downloadde (zie vraag 1).
 - Filteren en exporteren van het activiteitenlog.
 
-## Open vragen
+## Beslist door Rob (8/12/2026)
 
-1. **[VRAAG]** Moet KIS ook loggen wie een bestand of gevoelig dossier **bekeken of gedownload** heeft? Voorstel: ja, maar enkel voor gevoelige gegevens (meldingen/ongevallen, stap 10), om het log leesbaar te houden.
-2. **[VRAAG]** Hoe lang moet het activiteitenlog bewaard blijven? Nu: onbeperkt. **[TE VALIDEREN]** samen met de bewaartermijnen per hoofdstuk.
-3. **[VRAAG]** Zijn de toegelaten bestandstypes en 25 MB goed? Bijvoorbeeld video (toolbox) of e-mailberichten (.msg/.eml) toevoegen?
-4. **[VRAAG]** Mag een gewone gebruiker de bestanden van collega's zien? Nu niet (enkel eigen bestanden), in lijn met het voorstel om het logboek standaard af te schermen (fundamentdocument §5, vraag 4).
+- **[VASTGELEGD]** Maximaal 25 MB per bestand; toegelaten types zoals hierboven (pdf, foto's, Office, tekst/csv).
+- **[VASTGELEGD]** Een gewone gebruiker ziet en opent enkel de eigen bestanden.
+- **[VASTGELEGD]** Bekijken en downloaden van bestanden wordt niet gelogd.
+- **[VRAAG, later]** Bewaartermijn van het activiteitenlog: later te bepalen, eventueel instelbaar via de instellingen. Tot dan onbeperkt. **[TE VALIDEREN]**
