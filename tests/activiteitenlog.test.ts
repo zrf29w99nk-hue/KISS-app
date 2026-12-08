@@ -63,8 +63,8 @@ describe.skipIf(!metDatabank)("technisch activiteitenlog (databank)", () => {
     const naamWijziging = rijen.find((r) => r.tabel === "bedrijf" && r.handeling === "gewijzigd")!;
     expect(naamWijziging.gebruikerId).toBe(adminA.id);
     expect(naamWijziging.wijzigingen).toEqual({ naam: { oud: "Bedrijf A", nieuw: "Bedrijf A bv" } });
-    const module = rijen.find((r) => r.tabel === "bedrijf_module")!;
-    expect(module.gebruikerId).toBe(beheerder.id);
+    const moduleRij = rijen.find((r) => r.tabel === "bedrijf_module")!;
+    expect(moduleRij.gebruikerId).toBe(beheerder.id);
   });
 
   it("geeft geen gegevens van een ander bedrijf, ook niet via de databank zonder filter", async () => {
