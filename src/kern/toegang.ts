@@ -14,12 +14,8 @@ import { account, bedrijf, bedrijfModule, toegang, user } from "@/db/schema";
 import { MODULES, vindModule } from "@/modules/registry";
 import { heeftRecht, isBeheerrol, isRol, rechtenVan, type Recht, type Rol } from "./rechten";
 
-/** Fout met een boodschap die veilig aan de gebruiker getoond mag worden. */
-export class KisFout extends Error {}
-/** De gebruiker heeft geen toegang tot dit bedrijf of mist het nodige recht. */
-export class GeenToegang extends KisFout {
-  constructor(boodschap = "Je hebt geen toegang tot deze functie.") { super(boodschap); }
-}
+import { GeenToegang, KisFout } from "./fouten";
+export { GeenToegang, KisFout };
 
 export interface Gebruiker {
   id: string;

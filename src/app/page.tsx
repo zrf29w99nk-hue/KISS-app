@@ -1,20 +1,41 @@
+import Link from "next/link";
 import { actiefBedrijf } from "@/kern/sessie";
+import { heeftRecht } from "@/kern/rechten";
+import { lijstLogboek } from "@/kern/logboek";
+import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
+import { snelleInvoer } from "@/app/acties";
+import { SnelleInvoer } from "@/components/LogboekFormulieren";
+import { LogboekLijst } from "@/components/LogboekLijst";
 
 export default async function Beginscherm() {
   const ctx = await actiefBedrijf();
+  const magInvoeren = heeftRecht(ctx.rol, "logboek.invoeren");
+  const recent = magInvoeren ? await lijstLogboek(ctx, { enkelEigen: true, limiet: 5 }) : [];
   return (
     <>
       <h1>Beginscherm</h1>
       <p>Je werkt in <strong>{ctx.bedrijf.naam}</strong>.</p>
-      <p className="melding">
-        Hier komen later het dashboard, de preventieagenda en de snelle invoer voor het logboek.
-        In deze stap werken enkel aanmelden, bedrijfskeuze, gebruikers en toegang.
-      </p>
-      <div className="raster">
-        <section className="vak"><h2>Snelle invoer</h2><p>In opbouw (stap 3).</p></section>
-        <section className="vak"><h2>Preventieagenda</h2><p>In opbouw (stap 9).</p></section>
-        <section className="vak"><h2>Dashboard</h2><p>In opbouw (stap 14).</p></section>
+      <div className="raster raster-begin">
+        <section className="vak vak-invoer">
+          <h2>Snelle invoer</h2>
+          <p className="uitleg">Een vaststelling, idee, incident, vraag of agendapunt? Een titel volstaat.</p>
+          {magInvoeren
+            ? <SnelleInvoer actie={snelleInvoer} bedrijfId={ctx.bedrijf.id}
+                regels={{ maxGrootte: MAX_GROOTTE, extensies: TOEGELATEN_EXTENSIES }} />
+            : <p>Je hebt geen recht om logboekitems in te voeren.</p>}
+        </section>
+        <section className="vak"><h2>Preventieagenda</h2><p className="uitleg">In opbouw (stap 9).</p></section>
+        <section className="vak"><h2>Dashboard</h2><p className="uitleg">In opbouw (stap 14).</p></section>
       </div>
+      {magInvoeren && (
+        <section>
+          <h2>Mijn laatste invoer</h2>
+          {recent.length === 0
+            ? <p className="uitleg">Je hebt nog niets ingevoerd.</p>
+            : <LogboekLijst items={recent} metAuteur={false} />}
+          <p><Link href="/logboek">Naar het volledige logboek</Link></p>
+        </section>
+      )}
     </>
   );
 }

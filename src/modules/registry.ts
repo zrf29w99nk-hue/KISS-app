@@ -20,7 +20,7 @@ export interface KisModule {
 }
 
 export const MODULES: readonly KisModule[] = [
-  { slug: "logboek", naam: "Logboek", fase: 1, status: "in_opbouw", basis: true,
+  { slug: "logboek", naam: "Logboek", fase: 1, status: "beschikbaar", basis: true,
     omschrijving: "Snelle invoer en centrale registratie van vaststellingen, ideeën, meldingen en vragen." },
   { slug: "bedrijfsprofiel", naam: "Bedrijfsprofiel", fase: 1, status: "in_opbouw", basis: true,
     omschrijving: "Bedrijfsgegevens, vestigingen, afdelingen, personen, rollen en preventieorganisatie." },

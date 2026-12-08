@@ -4,13 +4,14 @@ import { actiefBedrijf } from "@/kern/sessie";
 import { moduleBeschikbaar } from "@/kern/toegang";
 
 export function generateStaticParams() {
-  return MODULES.map((m) => ({ module: m.slug }));
+  // Gebouwde hoofdstukken hebben een eigen pagina (bv. /logboek).
+  return MODULES.filter((m) => m.status !== "beschikbaar").map((m) => ({ module: m.slug }));
 }
 
 export default async function ModulePagina({ params }: { params: Promise<{ module: string }> }) {
   const { module } = await params;
   const m = vindModule(module);
-  if (!m) notFound();
+  if (!m || m.status === "beschikbaar") notFound();
   const ctx = await actiefBedrijf();
   if (m.fase === 1 && !(await moduleBeschikbaar(ctx, m.slug))) {
     return (

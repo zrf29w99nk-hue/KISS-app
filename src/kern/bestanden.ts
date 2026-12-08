@@ -11,7 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
-import { metBedrijf } from "@/db";
+import { metBedrijf, type Tx } from "@/db";
 import { bestand, bestandGebruik, user } from "@/db/schema";
 import { heeftRecht } from "./rechten";
 import { getOpslag, maakSleutel } from "./opslag";
@@ -70,7 +70,7 @@ export function bepaalType(naam: string, inhoud: Uint8Array): string {
 }
 
 /** Vertaalt een databankweigering naar een begrijpelijke boodschap. */
-function vertaalDatabankfout(e: unknown): never {
+export function vertaalDatabankfout(e: unknown): never {
   const tekstFout = `${(e as Error)?.message ?? ""} ${((e as { cause?: Error })?.cause?.message) ?? ""}`;
   if (tekstFout.includes("KIS_BESTAND_IN_GEBRUIK")) {
     throw new KisFout("Dit bestand wordt nog gebruikt en kan niet verwijderd worden.");
@@ -87,33 +87,64 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface NieuwBestand { naam: string; inhoud: Uint8Array }
 
-/** Laadt een bestand op in het actieve bedrijf. Geeft het nieuwe bestands-id terug. */
-export async function laadBestandOp(ctx: BedrijfsContext, invoer: NieuwBestand): Promise<string> {
-  vereisRecht(ctx, "bestanden.opladen");
-  if (invoer.inhoud.byteLength === 0) throw new KisFout("Het bestand is leeg.");
-  if (invoer.inhoud.byteLength > MAX_GROOTTE) {
-    throw new KisFout(`Het bestand is te groot (maximaal ${MAX_GROOTTE / 1024 / 1024} MB).`);
-  }
+interface GecontroleerdBestand { naam: string; mimeType: string; sha256: string; inhoud: Uint8Array }
+
+/** Controleert grootte, naam en type, zonder iets op te slaan. Gooit een KisFout als het niet klopt. */
+export function controleerBestand(invoer: NieuwBestand): GecontroleerdBestand {
   const naam = schoneNaam(invoer.naam);
+  if (invoer.inhoud.byteLength === 0) throw new KisFout(`Het bestand "${naam}" is leeg.`);
+  if (invoer.inhoud.byteLength > MAX_GROOTTE) {
+    throw new KisFout(`Het bestand "${naam}" is te groot (maximaal ${MAX_GROOTTE / 1024 / 1024} MB).`);
+  }
   const mimeType = bepaalType(naam, invoer.inhoud);
   const sha256 = createHash("sha256").update(invoer.inhoud).digest("hex");
-  const sleutel = maakSleutel(ctx.bedrijf.id);
+  return { naam, mimeType, sha256, inhoud: invoer.inhoud };
+}
 
+/**
+ * Bewaart een of meer bestanden en voert daarna, in dezelfde transactie als
+ * de registratie van die bestanden, het werk uit (bv. een logboekitem
+ * aanmaken en de bijlagen koppelen). Lukt iets niet, dan wordt niets
+ * geregistreerd en ruimen we de opgeslagen inhoud weer op.
+ *
+ * Alle bestanden worden eerst gecontroleerd: één fout bestand en er wordt
+ * niets bewaard.
+ */
+export async function metNieuweBestanden<T>(
+  ctx: BedrijfsContext, invoeren: NieuwBestand[], werk: (tx: Tx, bestandIds: string[]) => Promise<T>,
+): Promise<T> {
+  if (invoeren.length > 0) vereisRecht(ctx, "bestanden.opladen");
+  const gecontroleerd = invoeren.map(controleerBestand);
   const opslag = getOpslag();
-  await opslag.bewaar(sleutel, invoer.inhoud);
+  const sleutels: string[] = [];
   try {
+    for (const b of gecontroleerd) {
+      const sleutel = maakSleutel(ctx.bedrijf.id);
+      await opslag.bewaar(sleutel, b.inhoud);
+      sleutels.push(sleutel);
+    }
     return await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
-      const [r] = await tx.insert(bestand).values({
-        bedrijfId: ctx.bedrijf.id, opslagSleutel: sleutel, naam, mimeType,
-        grootte: invoer.inhoud.byteLength, sha256, opgeladenDoor: ctx.gebruiker.id,
-      }).returning({ id: bestand.id });
-      return r.id;
+      const ids: string[] = [];
+      for (const [i, b] of gecontroleerd.entries()) {
+        const [r] = await tx.insert(bestand).values({
+          bedrijfId: ctx.bedrijf.id, opslagSleutel: sleutels[i], naam: b.naam, mimeType: b.mimeType,
+          grootte: b.inhoud.byteLength, sha256: b.sha256, opgeladenDoor: ctx.gebruiker.id,
+        }).returning({ id: bestand.id });
+        ids.push(r.id);
+      }
+      return werk(tx, ids);
     });
   } catch (e) {
     // Geen databankrij: de inhoud is nergens geregistreerd en mag weg.
-    await opslag.ruimMislukteUploadOp(sleutel).catch(() => {});
+    for (const sleutel of sleutels) await opslag.ruimMislukteUploadOp(sleutel).catch(() => {});
     throw e;
   }
+}
+
+/** Laadt een bestand op in het actieve bedrijf. Geeft het nieuwe bestands-id terug. */
+export async function laadBestandOp(ctx: BedrijfsContext, invoer: NieuwBestand): Promise<string> {
+  vereisRecht(ctx, "bestanden.opladen");
+  return metNieuweBestanden(ctx, [invoer], async (_tx, [id]) => id);
 }
 
 /**
@@ -124,6 +155,24 @@ export async function laadBestandOp(ctx: BedrijfsContext, invoer: NieuwBestand):
 function magOpenen(ctx: BedrijfsContext, b: { opgeladenDoor: string; verwijderdOp: Date | null }): boolean {
   if (heeftRecht(ctx.rol, "bestanden.alle_lezen")) return true;
   return b.opgeladenDoor === ctx.gebruiker.id && !b.verwijderdOp;
+}
+
+/**
+ * Stap 3: een bestand is ook te openen als het een actieve bijlage is van een
+ * logboekitem dat de gebruiker mag zien (zonder "alle logboekitems": enkel de
+ * eigen items). Zo ziet een melder ook een foto die een verwerker bij zijn
+ * item voegde.
+ */
+async function zichtbaarViaLogboek(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
+  const alles = heeftRecht(ctx.rol, "logboek.alle_lezen");
+  const [r] = await tx.execute<{ ok: boolean }>(sql`select exists (
+      select 1 from bestand_gebruik g
+      join logboekitem l on l.id::text = g.eigenaar_id and l.bedrijf_id = g.bedrijf_id
+      where g.bestand_id = ${bestandId}::uuid and g.eigenaar_type = 'logboekitem'
+        and g.beeindigd_op is null and g.bedrijf_id = ${ctx.bedrijf.id}::uuid
+        and (${alles} or l.aangemaakt_door = ${ctx.gebruiker.id})
+    ) as ok`);
+  return !!r?.ok;
 }
 
 /** Bestanden die de gebruiker mag zien, nieuwste eerst, met het aantal actieve gebruiken. */
@@ -158,9 +207,11 @@ export async function bestandVoorDownload(ctx: BedrijfsContext, id: string) {
   if (!UUID.test(id)) return null;
   const b = await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const [r] = await tx.select().from(bestand).where(and(eq(bestand.id, id), eq(bestand.bedrijfId, ctx.bedrijf.id)));
+    if (!r || r.fysiekVerwijderdOp) return null;
+    if (!magOpenen(ctx, r) && !(await zichtbaarViaLogboek(tx, ctx, r.id))) return null;
     return r;
   });
-  if (!b || b.fysiekVerwijderdOp || !magOpenen(ctx, b)) return null;
+  if (!b) return null;
   const stroom = await getOpslag().lees(b.opslagSleutel);
   return { naam: b.naam, mimeType: b.mimeType, grootte: b.grootte, stroom };
 }
@@ -196,23 +247,29 @@ export async function verwijderBestand(ctx: BedrijfsContext, id: string) {
 export async function registreerGebruik(
   ctx: BedrijfsContext, bestandId: string, eigenaarType: string, eigenaarId: string, teBewaren = true,
 ) {
+  return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, (tx) =>
+    registreerGebruikInTx(tx, ctx, bestandId, eigenaarType, eigenaarId, teBewaren)).catch(vertaalDatabankfout);
+}
+
+/** Zoals registreerGebruik, maar binnen een lopende transactie (bv. samen met het aanmaken van het onderdeel). */
+export async function registreerGebruikInTx(
+  tx: Tx, ctx: BedrijfsContext, bestandId: string, eigenaarType: string, eigenaarId: string, teBewaren = true,
+): Promise<string> {
   if (!UUID.test(bestandId)) throw new KisFout("Onbekend bestand.");
   if (!/^[a-z_]{2,40}$/.test(eigenaarType) || !eigenaarId || eigenaarId.length > 100) {
     throw new KisFout("Ongeldig onderdeel.");
   }
-  return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
-    const [b] = await tx.select({ id: bestand.id, opgeladenDoor: bestand.opgeladenDoor, verwijderdOp: bestand.verwijderdOp })
-      .from(bestand).where(and(eq(bestand.id, bestandId), eq(bestand.bedrijfId, ctx.bedrijf.id)));
-    if (!b || !magOpenen(ctx, b)) throw new KisFout("Onbekend bestand.");
-    const [bestaand] = await tx.select({ id: bestandGebruik.id }).from(bestandGebruik).where(and(
-      eq(bestandGebruik.bestandId, bestandId), eq(bestandGebruik.eigenaarType, eigenaarType),
-      eq(bestandGebruik.eigenaarId, eigenaarId), isNull(bestandGebruik.beeindigdOp)));
-    if (bestaand) return bestaand.id;
-    const [r] = await tx.insert(bestandGebruik).values({
-      bedrijfId: ctx.bedrijf.id, bestandId, eigenaarType, eigenaarId, teBewaren, toegevoegdDoor: ctx.gebruiker.id,
-    }).returning({ id: bestandGebruik.id });
-    return r.id;
-  }).catch(vertaalDatabankfout);
+  const [b] = await tx.select({ id: bestand.id, opgeladenDoor: bestand.opgeladenDoor, verwijderdOp: bestand.verwijderdOp })
+    .from(bestand).where(and(eq(bestand.id, bestandId), eq(bestand.bedrijfId, ctx.bedrijf.id)));
+  if (!b || !magOpenen(ctx, b)) throw new KisFout("Onbekend bestand.");
+  const [bestaand] = await tx.select({ id: bestandGebruik.id }).from(bestandGebruik).where(and(
+    eq(bestandGebruik.bestandId, bestandId), eq(bestandGebruik.eigenaarType, eigenaarType),
+    eq(bestandGebruik.eigenaarId, eigenaarId), isNull(bestandGebruik.beeindigdOp)));
+  if (bestaand) return bestaand.id;
+  const [r] = await tx.insert(bestandGebruik).values({
+    bedrijfId: ctx.bedrijf.id, bestandId, eigenaarType, eigenaarId, teBewaren, toegevoegdDoor: ctx.gebruiker.id,
+  }).returning({ id: bestandGebruik.id });
+  return r.id;
 }
 
 /** Beëindigt een gebruik (bv. bijlage losgekoppeld). De historiek blijft bewaard. */
