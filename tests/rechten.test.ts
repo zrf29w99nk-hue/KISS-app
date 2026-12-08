@@ -27,3 +27,9 @@ describe("rechten stap 2", () => {
     }
   });
 });
+
+describe("rechten stap 4", () => {
+  it("logboekinstellingen: preventiemedewerker, bedrijfsadmin en consultant, niet de gewone gebruiker", () => {
+    for (const rol of ROLLEN) expect(heeftRecht(rol, "logboek.instellingen")).toBe(rol !== "gebruiker");
+  });
+});

@@ -38,7 +38,7 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
         Standaard zie je de werklijst, zonder gearchiveerde items. Items zonder activiteit gedurende {instellingen.archiefNaDagen} dagen
         gaan automatisch naar het archief; ze blijven doorzoekbaar en behouden hun status.
         {verwerker && <> <Link href="/logboek/jaarcijfers">Jaarcijfers</Link></>}
-        {heeftRecht(ctx.rol, "bedrijf.instellingen") && <> · <Link href="/logboek/instellingen">Instellingen logboek</Link></>}
+        {heeftRecht(ctx.rol, "logboek.instellingen") && <> · <Link href="/logboek/instellingen">Instellingen logboek</Link></>}
       </p>
 
       <form className="filterbalk" method="get">

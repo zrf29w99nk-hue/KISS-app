@@ -9,8 +9,8 @@ import { GeenToegangMelding } from "@/components/GeenToegang";
 /** Hoofdstukinstellingen van het logboek (stap 4): voorlopig enkel de archieftermijn. */
 export default async function LogboekInstellingen() {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "bedrijf.instellingen")) {
-    return <GeenToegangMelding tekst="Enkel een bedrijfsadmin of een gemachtigde consultant kan de instellingen van het logboek wijzigen." />;
+  if (!heeftRecht(ctx.rol, "logboek.instellingen")) {
+    return <GeenToegangMelding tekst="Enkel een preventiemedewerker, bedrijfsadmin of gemachtigde consultant kan de instellingen van het logboek wijzigen." />;
   }
   const inst = await logboekInstellingen(ctx);
   return (
