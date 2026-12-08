@@ -16,6 +16,13 @@ export type Rol = (typeof ROLLEN)[number];
 export const RECHTEN = [
   /** Bedrijfsprofiel en bedrijfsinstellingen openen en wijzigen. */
   "bedrijf.instellingen",
+  /**
+   * Bedrijfsprofiel bekijken: identiteit, vestigingen, afdelingen, personen en
+   * hun rollen (stap 5). VOORSTEL: iedereen met toegang tot het bedrijf, ook de
+   * werkcontactgegevens van personen (TE BEVESTIGEN door Rob). Wijzigen vraagt
+   * "bedrijf.instellingen".
+   */
+  "bedrijfsprofiel.lezen",
   /** Gebruikers toegang geven, hun rol wijzigen of toegang intrekken. */
   "bedrijf.toegang_beheren",
   /** Logboekitems invoeren en bekijken, en de eigen items (zolang ze Nieuw zijn) aanvullen. */
@@ -30,10 +37,15 @@ export const RECHTEN = [
   /** Alle logboekitems aanvullen; vanaf stap 4 ook verwerken en koppelen. */
   "logboek.verwerken",
   /**
-   * Hoofdstukinstellingen van het logboek (bv. archieftermijn).
+   * Hoofdstukinstellingen van het logboek (archieftermijn).
    * BESLIST door Rob (2026-12-08): ook de preventiemedewerker mag dit.
    */
   "logboek.instellingen",
+  /**
+   * Categorielijst van het logboek beheren (stap 5).
+   * BESLIST door Rob (2026-12-08): enkel bedrijfsadmin en gemachtigde consultant.
+   */
+  "logboek.categorieen",
   /** Technisch activiteitenlog bekijken (wie wijzigde wat). */
   "bedrijf.activiteitenlog",
   /** Bestanden opladen (bij logboekitems, dossiers, documenten). */
@@ -50,8 +62,8 @@ export type Recht = (typeof RECHTEN)[number];
 const ROL_RECHTEN: Record<Rol, readonly Recht[]> = {
   bedrijfsadmin: RECHTEN,
   consultant: RECHTEN,
-  preventiemedewerker: ["logboek.invoeren", "logboek.vertrouwelijk_lezen", "logboek.verwerken", "logboek.instellingen", "bestanden.opladen", "bestanden.alle_lezen"],
-  gebruiker: ["logboek.invoeren", "bestanden.opladen"],
+  preventiemedewerker: ["bedrijfsprofiel.lezen", "logboek.invoeren", "logboek.vertrouwelijk_lezen", "logboek.verwerken", "logboek.instellingen", "bestanden.opladen", "bestanden.alle_lezen"],
+  gebruiker: ["bedrijfsprofiel.lezen", "logboek.invoeren", "bestanden.opladen"],
 };
 
 export const ROL_NAMEN: Record<Rol, string> = {
@@ -64,8 +76,8 @@ export const ROL_NAMEN: Record<Rol, string> = {
 export const ROL_UITLEG: Record<Rol, string> = {
   bedrijfsadmin: "Alles binnen dit bedrijf, ook instellingen, gebruikers en het technisch activiteitenlog.",
   consultant: "Zoals bedrijfsadmin, voor een externe consultant met expliciete toegang tot dit bedrijf.",
-  preventiemedewerker: "Alle logboekitems zien (ook vertrouwelijke), aanvullen en verwerken, logboekinstellingen beheren, alle bestanden van het bedrijf openen. Geen bedrijfsinstellingen.",
-  gebruiker: "Logboekitems invoeren en bekijken (vertrouwelijke enkel de eigen), bestanden opladen. Geen bedrijfsinstellingen.",
+  preventiemedewerker: "Alle logboekitems zien (ook vertrouwelijke), aanvullen en verwerken, archieftermijn van het logboek beheren, bedrijfsprofiel bekijken, alle bestanden van het bedrijf openen. Geen bedrijfsinstellingen.",
+  gebruiker: "Logboekitems invoeren en bekijken (vertrouwelijke enkel de eigen), bestanden opladen, bedrijfsprofiel bekijken. Geen bedrijfsinstellingen.",
 };
 
 export function isRol(waarde: unknown): waarde is Rol {

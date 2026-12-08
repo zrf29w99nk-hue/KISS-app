@@ -28,7 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <Suspense fallback={<p>Laden…</p>}>{children}</Suspense>
           </main>
         </div>
-        <footer className="voet">Ontwikkelversie (stap 4). Enkel testgegevens invoeren, geen echte bedrijfs- of persoonsgegevens.</footer>
+        <footer className="voet">Ontwikkelversie (stap 5). Enkel testgegevens invoeren, geen echte bedrijfs- of persoonsgegevens.</footer>
       </body>
     </html>
   );

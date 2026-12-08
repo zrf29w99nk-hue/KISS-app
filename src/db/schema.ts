@@ -13,7 +13,7 @@
  */
 import { sql } from "drizzle-orm";
 import {
-  bigint, boolean, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
+  bigint, boolean, date, foreignKey, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid,
 } from "drizzle-orm/pg-core";
 
 /* ---------- Accounts (tabellen zoals Better Auth ze verwacht) ---------- */
@@ -80,6 +80,18 @@ export const bedrijf = pgTable("bedrijf", {
   aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
   gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  /* Stap 5: bedrijfsidentiteit (bedrijfsprofiel deel I). Alles optioneel behalve de naam. */
+  vennootschapsvorm: text("vennootschapsvorm"),
+  /** Belgisch ondernemingsnummer (= basis van het btw-nummer), 10 cijfers zonder punten. */
+  ondernemingsnummer: text("ondernemingsnummer"),
+  activiteiten: text("activiteiten"),
+  adresStraat: text("adres_straat"),
+  adresPostcode: text("adres_postcode"),
+  adresGemeente: text("adres_gemeente"),
+  adresLand: text("adres_land"),
+  telefoon: text("telefoon"),
+  email: text("email"),
+  website: text("website"),
 });
 
 /**
@@ -234,7 +246,7 @@ export const logboekitem = pgTable("logboekitem", {
    * items zijn bedrijfsbreed zichtbaar, behalve vertrouwelijke.
    */
   vertrouwelijk: boolean("vertrouwelijk").notNull().default(false),
-  /** Code uit de categorielijst (src/kern/logboek.ts). Beheer per bedrijf volgt in stap 4. */
+  /** Code uit de categorielijst van het bedrijf (logboek_categorie, stap 5). */
   categorie: text("categorie"),
   /** Hoe het item binnenkwam: web nu; later app, spraak of import. */
   bronkanaal: text("bronkanaal").notNull().default("web"),
@@ -337,3 +349,128 @@ export const logboekInstelling = pgTable("logboek_instelling", {
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
   gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
 });
+
+/* ---------- Stap 5: logboekcategorieën per bedrijf ---------- */
+
+/**
+ * Categorielijst van het logboek, per bedrijf. Elk nieuw bedrijf krijgt de
+ * standaardlijst (databanktrigger). De code is vast en staat in het
+ * logboekitem; de naam is enkel weergave en mag wijzigen. Een categorie wordt
+ * nooit verwijderd, enkel uitgeschakeld: bestaande items behouden ze.
+ */
+export const logboekCategorie = pgTable("logboek_categorie", {
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  code: text("code").notNull(),
+  naam: text("naam").notNull(),
+  volgorde: integer("volgorde").notNull(),
+  actief: boolean("actief").notNull().default(true),
+  /** Standaardcategorie van KIS (true) of eigen categorie van het bedrijf. */
+  standaard: boolean("standaard").notNull().default(false),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [primaryKey({ columns: [t.bedrijfId, t.code] })]);
+
+/* ---------- Stap 5: bedrijfsprofiel deel I ---------- */
+
+/** NACE-codes van het bedrijf (één of meer). Beëindigen markeert enkel. */
+export const bedrijfNace = pgTable("bedrijf_nace", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** Genormaliseerd, bv. "43.210". */
+  code: text("code").notNull(),
+  omschrijving: text("omschrijving"),
+  hoofdactiviteit: boolean("hoofdactiviteit").notNull().default(false),
+  toegevoegdOp: timestamp("toegevoegd_op", { withTimezone: true }).notNull().defaultNow(),
+  toegevoegdDoor: text("toegevoegd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  beeindigdOp: timestamp("beeindigd_op", { withTimezone: true }),
+  beeindigdDoor: text("beeindigd_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  uniqueIndex("bedrijf_nace_een_actief").on(t.bedrijfId, t.code).where(sql`${t.beeindigdOp} is null`),
+  uniqueIndex("bedrijf_nace_een_hoofd").on(t.bedrijfId).where(sql`${t.beeindigdOp} is null and ${t.hoofdactiviteit}`),
+]);
+
+/**
+ * Organisatie-eenheid: vestiging of afdeling. Een afdeling kan onder een
+ * vestiging of een andere afdeling hangen (expliciete boom, nooit afgeleid).
+ * Opheffen markeert enkel; de historiek blijft.
+ */
+export const organisatieEenheid = pgTable("organisatie_eenheid", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** vestiging of afdeling. */
+  soort: text("soort").notNull(),
+  naam: text("naam").notNull(),
+  bovenliggendeId: uuid("bovenliggende_id"),
+  adresStraat: text("adres_straat"),
+  adresPostcode: text("adres_postcode"),
+  adresGemeente: text("adres_gemeente"),
+  opmerking: text("opmerking"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  opgehevenOp: timestamp("opgeheven_op", { withTimezone: true }),
+  opgehevenDoor: text("opgeheven_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  unique("organisatie_eenheid_id_bedrijf").on(t.id, t.bedrijfId),
+  foreignKey({ name: "organisatie_eenheid_bovenliggende_fk", columns: [t.bovenliggendeId, t.bedrijfId], foreignColumns: [t.id, t.bedrijfId] }).onDelete("restrict"),
+  index("organisatie_eenheid_bedrijf_idx").on(t.bedrijfId, t.soort),
+]);
+
+/**
+ * Persoon binnen een bedrijf. Eén keer ingevoerd, met of zonder
+ * gebruikersaccount. Rollen staan apart (roltoewijzing). Bewust geen
+ * gevoelige gegevens (geen rijksregisternummer, geboortedatum, adres).
+ */
+export const persoon = pgTable("persoon", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  voornaam: text("voornaam").notNull(),
+  achternaam: text("achternaam").notNull(),
+  /** Functietitel, enkel ter info. Rollen en relaties worden hier nooit uit afgeleid. */
+  functie: text("functie"),
+  email: text("email"),
+  telefoon: text("telefoon"),
+  /** Optioneel gekoppeld gebruikersaccount (met toegang tot dit bedrijf). */
+  gebruikerId: text("gebruiker_id").references(() => user.id, { onDelete: "restrict" }),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  /** Niet meer actief in het bedrijf (bv. uit dienst). Enkel een markering. */
+  inactiefOp: timestamp("inactief_op", { withTimezone: true }),
+  inactiefDoor: text("inactief_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  unique("persoon_id_bedrijf").on(t.id, t.bedrijfId),
+  uniqueIndex("persoon_een_account").on(t.bedrijfId, t.gebruikerId).where(sql`${t.gebruikerId} is not null and ${t.inactiefOp} is null`),
+  index("persoon_bedrijf_idx").on(t.bedrijfId, t.achternaam),
+]);
+
+/**
+ * Roltoewijzing: "persoon P vervult rol R (eventueel voor eenheid E) van
+ * datum tot datum". Eén persoon kan meerdere rollen hebben. Beëindigen = een
+ * einddatum invullen; de historiek blijft.
+ */
+export const roltoewijzing = pgTable("roltoewijzing", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  persoonId: uuid("persoon_id").notNull(),
+  /** Code uit de rollenlijst (src/kern/profiel-regels.ts). */
+  rol: text("rol").notNull(),
+  /** Verduidelijking; verplicht bij de rol "andere". */
+  omschrijving: text("omschrijving"),
+  eenheidId: uuid("eenheid_id"),
+  van: date("van").notNull(),
+  tot: date("tot"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  foreignKey({ name: "roltoewijzing_persoon_fk", columns: [t.persoonId, t.bedrijfId], foreignColumns: [persoon.id, persoon.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "roltoewijzing_eenheid_fk", columns: [t.eenheidId, t.bedrijfId], foreignColumns: [organisatieEenheid.id, organisatieEenheid.bedrijfId] }).onDelete("restrict"),
+  index("roltoewijzing_persoon_idx").on(t.bedrijfId, t.persoonId),
+  index("roltoewijzing_rol_idx").on(t.bedrijfId, t.rol),
+]);

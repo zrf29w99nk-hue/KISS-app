@@ -1,6 +1,7 @@
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
-import { bewaarBedrijfsnaam, bewaarRol, intrekken, voegToegangToe } from "@/app/acties";
+import Link from "next/link";
+import { bewaarRol, intrekken, voegToegangToe } from "@/app/acties";
 import { actiefBedrijf } from "@/kern/sessie";
 import { actieveModules, lijstToegang } from "@/kern/toegang";
 import { heeftRecht, isRol, ROL_NAMEN, ROL_UITLEG, ROLLEN } from "@/kern/rechten";
@@ -28,13 +29,14 @@ export default async function Instellingen() {
   return (
     <>
       <h1>Bedrijfsinstellingen</h1>
-      <p className="uitleg">Voor {ctx.bedrijf.naam}. Het volledige bedrijfsprofiel volgt in een latere stap.</p>
+      <p className="uitleg">Voor {ctx.bedrijf.naam}.</p>
 
-      <h2>Bedrijfsnaam</h2>
-      <ActieFormulier actie={bewaarBedrijfsnaam} knop="Bewaren">
-        <input type="hidden" name="bedrijfId" value={b} />
-        <label>Naam<input name="naam" defaultValue={ctx.bedrijf.naam} required maxLength={200} /></label>
-      </ActieFormulier>
+      <h2>Bedrijfsgegevens</h2>
+      <p>
+        Naam, ondernemingsnummer, NACE-codes, vestigingen, afdelingen, personen en rollen beheer je in het{" "}
+        <Link href="/bedrijfsprofiel">bedrijfsprofiel</Link>. De categorieën van het logboek staan bij de{" "}
+        <Link href="/logboek/instellingen">instellingen van het logboek</Link>.
+      </p>
 
       <h2>Gebruikers en toegang</h2>
       <table className="tabel">

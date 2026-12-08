@@ -1,0 +1,163 @@
+import Link from "next/link";
+import { actiefBedrijf } from "@/kern/sessie";
+import { heeftRecht } from "@/kern/rechten";
+import { eenheidBoom, eenheidPad, leesProfiel, magProfielWijzigen } from "@/kern/bedrijfsprofiel";
+import { EENHEID_NAMEN, PERSOON_ROLLEN, ROL_GROEPEN, rolNaam, toonOndernemingsnummer, VENNOOTSCHAPSVORMEN, type EenheidSoort } from "@/kern/profiel-regels";
+import { beeindigNaceActie, bewaarIdentiteit, hoofdactiviteitActie, voegNaceToeActie } from "@/app/acties";
+import { ActieFormulier } from "@/components/ActieFormulier";
+import { GeenToegangMelding } from "@/components/GeenToegang";
+import { adres, ProfielTabs } from "@/components/Profiel";
+
+/** Bedrijfsprofiel deel I: overzicht, identiteit, NACE-codes en "wie doet wat". */
+export default async function Bedrijfsprofiel() {
+  const ctx = await actiefBedrijf();
+  if (!heeftRecht(ctx.rol, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
+  const p = await leesProfiel(ctx);
+  const beheer = magProfielWijzigen(ctx);
+  const b = p.bedrijf;
+  const id = ctx.bedrijf.id;
+  const vormIsLijst = !b.vennootschapsvorm || (VENNOOTSCHAPSVORMEN as readonly string[]).includes(b.vennootschapsvorm);
+  const actieveEenheden = p.eenheden.filter((e) => !e.opgehevenOp);
+  const actievePersonen = p.personen.filter((x) => !x.inactiefOp);
+  const leeg = <span className="uitleg">Niet ingevuld</span>;
+
+  return (
+    <>
+      <h1>Bedrijfsprofiel</h1>
+      <ProfielTabs actief="overzicht" />
+      <p className="uitleg">
+        De centrale bron voor de gegevens van {b.naam}. Andere hoofdstukken tonen deze gegevens, ze kopiëren ze niet.
+        {beheer ? " Jij kan het profiel wijzigen." : " Enkel een bedrijfsadmin of gemachtigde consultant kan het profiel wijzigen."}
+      </p>
+
+      <h2>Bedrijfsgegevens</h2>
+      <dl className="kenmerken">
+        <dt>Naam</dt><dd>{b.naam}</dd>
+        <dt>Vennootschapsvorm</dt><dd>{b.vennootschapsvorm || leeg}</dd>
+        <dt>Ondernemingsnummer</dt><dd>{b.ondernemingsnummer ? `BE ${toonOndernemingsnummer(b.ondernemingsnummer)}` : leeg}</dd>
+        <dt>Adres</dt><dd>{adres(b) || leeg}</dd>
+        <dt>Telefoon</dt><dd>{b.telefoon || leeg}</dd>
+        <dt>E-mail</dt><dd>{b.email || leeg}</dd>
+        <dt>Website</dt><dd>{b.website ? <a href={b.website} target="_blank" rel="noopener noreferrer">{b.website}</a> : leeg}</dd>
+        <dt>Activiteiten</dt><dd className="vrije-tekst">{b.activiteiten || leeg}</dd>
+      </dl>
+      {beheer && (
+        <details>
+          <summary>Bedrijfsgegevens wijzigen</summary>
+          <ActieFormulier actie={bewaarIdentiteit} knop="Bewaren">
+            <input type="hidden" name="bedrijfId" value={id} />
+            <label>Naam <span className="verplicht">(verplicht)</span><input name="naam" defaultValue={b.naam} required maxLength={200} /></label>
+            <label>Vennootschapsvorm
+              <select name="vennootschapsvorm" defaultValue={vormIsLijst ? (b.vennootschapsvorm ?? "") : "andere"}>
+                <option value="">Niet ingevuld</option>
+                {VENNOOTSCHAPSVORMEN.map((v) => <option key={v} value={v}>{v}</option>)}
+                <option value="andere">Andere (hieronder invullen)</option>
+              </select>
+            </label>
+            <label>Andere vennootschapsvorm<input name="vennootschapsvormAndere" defaultValue={vormIsLijst ? "" : b.vennootschapsvorm ?? ""} maxLength={100} /></label>
+            <label>Ondernemingsnummer (= btw-nummer zonder BE)
+              <input name="ondernemingsnummer" defaultValue={b.ondernemingsnummer ? toonOndernemingsnummer(b.ondernemingsnummer) : ""} placeholder="0123.456.749" maxLength={20} />
+              <span className="uitleg">KIS controleert de vorm en het controlegetal, niet of het nummer in de KBO bestaat.</span>
+            </label>
+            <label>Straat en nummer<input name="adresStraat" defaultValue={b.adresStraat ?? ""} maxLength={200} /></label>
+            <label>Postcode<input name="adresPostcode" defaultValue={b.adresPostcode ?? ""} maxLength={20} /></label>
+            <label>Gemeente<input name="adresGemeente" defaultValue={b.adresGemeente ?? ""} maxLength={100} /></label>
+            <label>Land<input name="adresLand" defaultValue={b.adresLand ?? "België"} maxLength={100} /></label>
+            <label>Telefoon<input name="telefoon" defaultValue={b.telefoon ?? ""} maxLength={50} /></label>
+            <label>Algemeen e-mailadres<input name="email" type="email" defaultValue={b.email ?? ""} maxLength={254} /></label>
+            <label>Website<input name="website" defaultValue={b.website ?? ""} maxLength={300} placeholder="www.voorbeeld.be" /></label>
+            <label>Activiteiten (korte omschrijving)<textarea name="activiteiten" rows={4} defaultValue={b.activiteiten ?? ""} maxLength={4000} /></label>
+          </ActieFormulier>
+        </details>
+      )}
+
+      <h2>NACE-codes</h2>
+      <p className="uitleg">
+        Eén of meer codes volgens de NACE-BEL-nomenclatuur (sinds 2025: NACE-BEL 2025). KIS controleert enkel de vorm; neem de codes
+        over uit de KBO. Een code verwijderen kan niet, beëindigen wel (ze blijft in de historiek).
+      </p>
+      {p.nace.length === 0 ? <p className="uitleg">Nog geen NACE-codes.</p> : (
+        <table className="tabel">
+          <thead><tr><th>Code</th><th>Omschrijving</th><th></th>{beheer && <th></th>}</tr></thead>
+          <tbody>
+            {p.nace.map((n) => (
+              <tr key={n.id}>
+                <td className="nowrap">{n.code}</td>
+                <td>{n.omschrijving}</td>
+                <td>{n.hoofdactiviteit ? <span className="badge">Hoofdactiviteit</span> : beheer && (
+                  <ActieFormulier actie={hoofdactiviteitActie} knop="Maak hoofdactiviteit" className="formulier-rij">
+                    <input type="hidden" name="bedrijfId" value={id} /><input type="hidden" name="naceId" value={n.id} />
+                  </ActieFormulier>
+                )}</td>
+                {beheer && (
+                  <td>
+                    <ActieFormulier actie={beeindigNaceActie} knop="Beëindigen" className="formulier-rij" gevaar>
+                      <input type="hidden" name="bedrijfId" value={id} /><input type="hidden" name="naceId" value={n.id} />
+                    </ActieFormulier>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {beheer && (
+        <details>
+          <summary>NACE-code toevoegen</summary>
+          <ActieFormulier actie={voegNaceToeActie} knop="Toevoegen">
+            <input type="hidden" name="bedrijfId" value={id} />
+            <label>Code <span className="verplicht">(verplicht)</span><input name="code" required placeholder="43.210" maxLength={10} /></label>
+            <label>Omschrijving (optioneel)<input name="omschrijving" maxLength={300} /></label>
+            <label className="vinkje"><input type="checkbox" name="hoofdactiviteit" value="ja" /> Hoofdactiviteit</label>
+          </ActieFormulier>
+        </details>
+      )}
+
+      <h2>Vestigingen en afdelingen</h2>
+      {actieveEenheden.length === 0 ? <p className="uitleg">Nog geen vestigingen of afdelingen.</p> : (
+        <ul>
+          {eenheidBoom(actieveEenheden).map(({ eenheid: e, diepte }) => (
+            <li key={e.id} style={{ marginLeft: `${diepte * 1.5}rem` }}>
+              {e.naam} <span className="uitleg">({EENHEID_NAMEN[e.soort as EenheidSoort] ?? e.soort}{e.adresGemeente ? `, ${e.adresGemeente}` : ""})</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p><Link href="/bedrijfsprofiel/eenheden">{beheer ? "Vestigingen en afdelingen beheren" : "Details"}</Link></p>
+
+      <h2>Wie doet wat</h2>
+      <p className="uitleg">
+        Lopende rollen van personen. Een persoon met meerdere rollen staat één keer in de personenlijst en verschijnt hier bij elke
+        rol. De lijst van rollen is een hulpmiddel, geen opsomming van wettelijke verplichtingen.
+      </p>
+      {ROL_GROEPEN.map((g) => {
+        const rollen = PERSOON_ROLLEN.filter((r) => r.groep === g.code);
+        const rijen = p.toewijzingen.filter((t) => rollen.some((r) => r.code === t.rol));
+        return (
+          <section key={g.code}>
+            <h3>{g.naam}</h3>
+            {rijen.length === 0 ? <p className="uitleg">Niemand toegewezen.</p> : (
+              <table className="tabel">
+                <thead><tr><th>Rol</th><th>Persoon</th><th>Voor</th></tr></thead>
+                <tbody>
+                  {rijen.sort((a, z) => PERSOON_ROLLEN.findIndex((r) => r.code === a.rol) - PERSOON_ROLLEN.findIndex((r) => r.code === z.rol))
+                    .map((t) => (
+                      <tr key={t.id}>
+                        <td>{rolNaam(t.rol, t.omschrijving)}</td>
+                        <td><Link href={`/bedrijfsprofiel/personen/${t.persoonId}`}>{t.persoonNaam}</Link></td>
+                        <td>{t.eenheidId ? eenheidPad(t.eenheidId, p.eenheden) : <span className="uitleg">Heel het bedrijf</span>}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+        );
+      })}
+      <p>
+        <Link href="/bedrijfsprofiel/personen">Alle personen ({actievePersonen.length})</Link>
+        <span className="uitleg"> · Preventieorganisatie, externe dienst, noodorganisatie, organigram, logo en beleidsverklaring volgen in deel II.</span>
+      </p>
+    </>
+  );
+}

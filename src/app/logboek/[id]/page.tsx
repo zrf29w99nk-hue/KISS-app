@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { categorieNaam, haalLogboekitem, STATUS_NAMEN } from "@/kern/logboek";
+import { categorieenVan } from "@/kern/logboek-categorieen";
 import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
 import {
   archiveerActie, bewaarLogboekitem, herstelActie, verwijderBijlageActie, verwijderingOngedaanActie, verwijderLogboekitemActie,
@@ -44,7 +45,7 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
   // Bestaat niet in dit bedrijf of niet zichtbaar voor jou: in beide gevallen "niet gevonden".
   const item = await haalLogboekitem(ctx, id);
   if (!item) notFound();
-  const [historiek, instellingen] = await Promise.all([historiekVan(ctx, id), logboekInstellingen(ctx)]);
+  const [historiek, instellingen, categorieen] = await Promise.all([historiekVan(ctx, id), logboekInstellingen(ctx), categorieenVan(ctx)]);
   const koppelingen = historiek?.koppelingen ?? [];
   const b = ctx.bedrijf.id;
   const verwijderd = !!item.verwijderdOp;
@@ -95,7 +96,7 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
         {item.vertrouwelijk && (
           <><dt>Zichtbaarheid</dt><dd><span className="badge badge-vertrouwelijk">Vertrouwelijk</span> enkel voor de invoerder en de preventieverantwoordelijken</dd></>
         )}
-        <dt>Categorie</dt><dd>{categorieNaam(item.categorie) || <span className="uitleg">Geen</span>}</dd>
+        <dt>Categorie</dt><dd>{categorieNaam(item.categorie, categorieen) || <span className="uitleg">Geen</span>}</dd>
         <dt>Ingevoerd</dt><dd>{tijd(item.aangemaaktOp)} door {item.auteur}</dd>
         {item.gewijzigdOp.getTime() !== item.aangemaaktOp.getTime() && (
           <><dt>Laatst gewijzigd</dt><dd>{tijd(item.gewijzigdOp)} door {item.gewijzigdDoorNaam}</dd></>
@@ -134,7 +135,7 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
           <BijlagenToevoegen actie={voegBijlagenToeActie} bedrijfId={b} itemId={item.id}
             regels={{ maxGrootte: MAX_GROOTTE, extensies: TOEGELATEN_EXTENSIES }} />
           <h2>Aanvullen</h2>
-          <LogboekBewerken actie={bewaarLogboekitem} bedrijfId={b} item={item} />
+          <LogboekBewerken actie={bewaarLogboekitem} bedrijfId={b} item={item} categorieen={categorieen} />
         </>
       ) : (
         <p className="melding">Dit item wordt verwerkt. Aanvullen kan enkel nog door een verwerker.</p>

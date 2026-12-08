@@ -33,8 +33,8 @@ export { UUID };
 export const EIGENAAR_LOGBOEK = "logboekitem";
 
 export {
-  CATEGORIEEN, MAX_BIJLAGEN, MAX_BIJLAGEN_SAMEN, MAX_TEKST, MAX_TITEL, STATUS_NAMEN,
-  categorieNaam, controleerInvoer, logboekNummer, type LogboekInvoer,
+  MAX_BIJLAGEN, MAX_BIJLAGEN_SAMEN, MAX_TEKST, MAX_TITEL, STATUS_NAMEN,
+  categorieNaam, controleerInvoer, logboekNummer, type Categorie, type LogboekInvoer,
 } from "./logboek-regels";
 import {
   MAX_BIJLAGEN, MAX_BIJLAGEN_SAMEN, STATUS_NAMEN, controleerInvoer, logboekNummer, type LogboekInvoer,
@@ -273,7 +273,7 @@ export async function wijzigLogboekitem(ctx: BedrijfsContext, id: string, invoer
     await tx.update(logboekitem)
       .set({ ...g, gewijzigdOp: nu, gewijzigdDoor: ctx.gebruiker.id, laatsteActiviteitOp: nu })
       .where(and(eq(logboekitem.id, item.id), eq(logboekitem.bedrijfId, ctx.bedrijf.id)));
-  });
+  }).catch(vertaalDatabankfout);
 }
 
 /** Bijlagen toevoegen aan een bestaand item. */
