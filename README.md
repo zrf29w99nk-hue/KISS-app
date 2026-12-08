@@ -39,4 +39,5 @@ npm run dev                  # http://localhost:3000
 Controles: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`.
 De databanktests draaien enkel met `TEST_DATABASE_URL` naar een aparte, wegwerpbare testdatabank (ze maken die leeg). Zet die nooit op je werkdatabank.
 Technische gezondheidscontrole: `/api/gezondheid`.
+Automatische archivering van het logboek voor alle bedrijven: `npm run kis:archiveer` (later dagelijks op de server; de app controleert ook telkens het logboek geopend wordt).
 Opgeladen bestanden komen lokaal in `opslag/` (of de map in `KIS_OPSLAG_MAP`). Die map staat niet in git: neem ze mee in je back-ups.

@@ -84,3 +84,12 @@ export function metUitvoerder<T>(gebruikerId: string, werk: (tx: Tx) => Promise<
     return werk(tx);
   });
 }
+
+/**
+ * Werk dat KIS zelf uitvoert binnen één bedrijf (bv. automatische archivering),
+ * met rijbeveiliging maar zonder uitvoerder: het activiteitenlog en de
+ * historiek tonen dan "KIS (automatisch)" in plaats van de toevallige bezoeker.
+ */
+export function alsSysteemInBedrijf<T>(bedrijfId: string, werk: (tx: Tx) => Promise<T>) {
+  return metContext({ gebruikerId: "", bedrijfId }, werk);
+}

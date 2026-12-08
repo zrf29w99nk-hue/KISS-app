@@ -29,5 +29,5 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - name: Controleer dat de databanktests echt gedraaid hebben
-        run: npx vitest run tests/toegang.test.ts tests/activiteitenlog.test.ts tests/bestanden.test.ts tests/logboek.test.ts --reporter=verbose | tee /tmp/uitvoer.txt && ! grep -q "skipped" /tmp/uitvoer.txt
+        run: npx vitest run tests/toegang.test.ts tests/activiteitenlog.test.ts tests/bestanden.test.ts tests/logboek.test.ts tests/logboek-verwerking.test.ts --reporter=verbose | tee /tmp/uitvoer.txt && ! grep -q "skipped" /tmp/uitvoer.txt
       - run: npm run build
