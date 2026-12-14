@@ -474,3 +474,88 @@ export const roltoewijzing = pgTable("roltoewijzing", {
   index("roltoewijzing_persoon_idx").on(t.bedrijfId, t.persoonId),
   index("roltoewijzing_rol_idx").on(t.bedrijfId, t.rol),
 ]);
+
+/* ---------- Stap 6: documenten en bibliotheek (basis) ---------- */
+
+/**
+ * Document: één document van het bedrijf, met een vast nummer (DOC-jaar-volgnr)
+ * en één of meer versies. De bibliotheek is een overzicht van alle documenten,
+ * geen aparte opslag: een hoofdstuk dat een document toont (bv. het
+ * bedrijfsprofiel bij basisdocumenten) toont hetzelfde document.
+ *
+ * - Titel, soort, omschrijving, herzieningsdatum en vertrouwelijkheid zijn
+ *   actuele gegevens (wijzigingen staan in het activiteitenlog).
+ * - De inhoud zit uitsluitend in de versies (document_versie).
+ * - Vervallen = niet meer geldig (ingetrokken). Enkel een markering; alle
+ *   versies blijven raadpleegbaar.
+ */
+export const document = pgTable("document", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** Registratiejaar en volgnummer: gezet door de databank, onveranderlijk. */
+  jaar: integer("jaar").notNull(),
+  volgnummer: integer("volgnummer").notNull(),
+  titel: text("titel").notNull(),
+  omschrijving: text("omschrijving"),
+  /** Soort document (lijst in src/kern/document-regels.ts), bv. procedure, sjabloon. */
+  soort: text("soort").notNull().default("andere"),
+  /**
+   * Hoofdstuk dat het document beheert en waar het (naast de bibliotheek)
+   * getoond wordt: "bibliotheek" (eigen document) of "bedrijfsprofiel"
+   * (basisdocument). Latere hoofdstukken (procedures, audit ...) komen erbij.
+   */
+  hoofdstuk: text("hoofdstuk").notNull().default("bibliotheek"),
+  /** Enkel zichtbaar voor wie de bibliotheek beheert (zoals vertrouwelijke logboekitems). */
+  vertrouwelijk: boolean("vertrouwelijk").notNull().default(false),
+  /** Optionele datum waarop het document herbekeken moet worden (geen wettelijke termijn). */
+  herzienTegen: date("herzien_tegen"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  vervallenOp: timestamp("vervallen_op", { withTimezone: true }),
+  vervallenDoor: text("vervallen_door").references(() => user.id, { onDelete: "restrict" }),
+  vervallenReden: text("vervallen_reden"),
+}, (t) => [
+  unique("document_id_bedrijf").on(t.id, t.bedrijfId),
+  unique("document_nummer").on(t.bedrijfId, t.jaar, t.volgnummer),
+  index("document_bedrijf_idx").on(t.bedrijfId, t.soort),
+]);
+
+/**
+ * Documentversie: de inhoud (één bestand) van een document op een moment.
+ *
+ * - Versienummer zet de databank (1, 2, 3 ...) en is onveranderlijk.
+ * - Status: concept → definitief, of concept → geschrapt. Een definitieve
+ *   versie verandert nooit meer (de databank weigert het). De geldende versie
+ *   is de hoogste definitieve; oudere definitieve versies zijn "vervangen"
+ *   maar blijven raadpleegbaar.
+ * - Hoogstens één concept tegelijk per document.
+ * - Het bestand wordt niet gekopieerd: bestand_gebruik "document_versie"
+ *   houdt het vast zolang de versie bewaard moet worden.
+ * - titel_vastgesteld: de documenttitel op het moment dat de versie
+ *   definitief werd (historische inhoud).
+ */
+export const documentVersie = pgTable("document_versie", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  documentId: uuid("document_id").notNull(),
+  versienummer: integer("versienummer").notNull(),
+  bestandId: uuid("bestand_id").notNull(),
+  status: text("status").notNull().default("concept"),
+  /** Wat is er gewijzigd tegenover de vorige versie (optioneel). */
+  wijziging: text("wijziging"),
+  titelVastgesteld: text("titel_vastgesteld"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  definitiefOp: timestamp("definitief_op", { withTimezone: true }),
+  definitiefDoor: text("definitief_door").references(() => user.id, { onDelete: "restrict" }),
+  geschraptOp: timestamp("geschrapt_op", { withTimezone: true }),
+  geschraptDoor: text("geschrapt_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  foreignKey({ name: "document_versie_document_fk", columns: [t.documentId, t.bedrijfId], foreignColumns: [document.id, document.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "document_versie_bestand_fk", columns: [t.bestandId, t.bedrijfId], foreignColumns: [bestand.id, bestand.bedrijfId] }).onDelete("restrict"),
+  unique("document_versie_nummer").on(t.documentId, t.versienummer),
+  uniqueIndex("document_versie_een_concept").on(t.documentId).where(sql`${t.status} = 'concept'`),
+  index("document_versie_document_idx").on(t.bedrijfId, t.documentId),
+]);

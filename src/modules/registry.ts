@@ -24,7 +24,7 @@ export const MODULES: readonly KisModule[] = [
     omschrijving: "Snelle invoer en centrale registratie van vaststellingen, ideeën, meldingen en vragen." },
   { slug: "bedrijfsprofiel", naam: "Bedrijfsprofiel", fase: 1, status: "beschikbaar", basis: true,
     omschrijving: "Bedrijfsgegevens, vestigingen, afdelingen, personen, rollen en preventieorganisatie." },
-  { slug: "bibliotheek", naam: "Bibliotheek", fase: 1, status: "in_opbouw", basis: true,
+  { slug: "bibliotheek", naam: "Bibliotheek", fase: 1, status: "beschikbaar", basis: true,
     omschrijving: "Overzicht van alle documenten en sjablonen, met versies." },
   { slug: "agenda", naam: "Preventieagenda", fase: 1, status: "in_opbouw", basis: false,
     omschrijving: "Preventieactiviteiten en deadlines van acties." },

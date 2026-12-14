@@ -7,12 +7,17 @@ import { beeindigNaceActie, bewaarIdentiteit, hoofdactiviteitActie, voegNaceToeA
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { adres, ProfielTabs } from "@/components/Profiel";
+import { DocumentenTabel } from "@/components/Documenten";
+import { documentenVanHoofdstuk, magBibliotheekBeheren } from "@/kern/documenten";
 
 /** Bedrijfsprofiel deel I: overzicht, identiteit, NACE-codes en "wie doet wat". */
 export default async function Bedrijfsprofiel() {
   const ctx = await actiefBedrijf();
   if (!heeftRecht(ctx.rol, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
-  const p = await leesProfiel(ctx);
+  const toonDocumenten = heeftRecht(ctx.rol, "bibliotheek.lezen");
+  const [p, basisdocumenten] = await Promise.all([
+    leesProfiel(ctx), toonDocumenten ? documentenVanHoofdstuk(ctx, "bedrijfsprofiel") : Promise.resolve([]),
+  ]);
   const beheer = magProfielWijzigen(ctx);
   const b = p.bedrijf;
   const id = ctx.bedrijf.id;
@@ -154,6 +159,17 @@ export default async function Bedrijfsprofiel() {
           </section>
         );
       })}
+      {toonDocumenten && (
+        <>
+          <h2>Basisdocumenten</h2>
+          <p className="uitleg">
+            Documenten uit de bibliotheek die als basisdocument getoond worden (bv. arbeidsreglement, onthaalbrochure).
+            Het is telkens hetzelfde document als in de bibliotheek, geen kopie.
+            {magBibliotheekBeheren(ctx) && <> Een basisdocument toevoegen doe je in de <Link href="/bibliotheek">bibliotheek</Link> (&quot;Ook tonen in: Bedrijfsprofiel&quot;).</>}
+          </p>
+          {basisdocumenten.length === 0 ? <p className="uitleg">Nog geen basisdocumenten.</p> : <DocumentenTabel documenten={basisdocumenten} />}
+        </>
+      )}
       <p>
         <Link href="/bedrijfsprofiel/personen">Alle personen ({actievePersonen.length})</Link>
         <span className="uitleg"> · Preventieorganisatie, externe dienst, noodorganisatie, organigram, logo en beleidsverklaring volgen in deel II.</span>

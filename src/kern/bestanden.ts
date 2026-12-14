@@ -188,6 +188,23 @@ async function zichtbaarViaLogboek(tx: Tx, ctx: BedrijfsContext, bestandId: stri
   return !!r?.ok;
 }
 
+/**
+ * Stap 6: een bestand is ook te openen als het de inhoud is van een
+ * documentversie die de gebruiker mag zien. Zonder beheerrecht op de
+ * bibliotheek: enkel definitieve versies van niet-vertrouwelijke, niet-vervallen documenten.
+ */
+async function zichtbaarViaDocument(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
+  if (!heeftRecht(ctx.rol, "bibliotheek.lezen")) return false;
+  const beheer = heeftRecht(ctx.rol, "bibliotheek.beheren");
+  const [r] = await tx.execute<{ ok: boolean }>(sql`select exists (
+      select 1 from document_versie v
+      join document d on d.id = v.document_id and d.bedrijf_id = v.bedrijf_id
+      where v.bestand_id = ${bestandId}::uuid and v.bedrijf_id = ${ctx.bedrijf.id}::uuid
+        and (${beheer} or (v.status = 'definitief' and not d.vertrouwelijk and d.vervallen_op is null))
+    ) as ok`);
+  return !!r?.ok;
+}
+
 /** Bestanden die de gebruiker mag zien, nieuwste eerst, met het aantal actieve gebruiken. */
 export async function lijstBestanden(ctx: BedrijfsContext, opties: { metVerwijderd?: boolean } = {}) {
   vereisRecht(ctx, "bestanden.opladen");
@@ -221,7 +238,7 @@ export async function bestandVoorDownload(ctx: BedrijfsContext, id: string) {
   const b = await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const [r] = await tx.select().from(bestand).where(and(eq(bestand.id, id), eq(bestand.bedrijfId, ctx.bedrijf.id)));
     if (!r || r.fysiekVerwijderdOp) return null;
-    if (!magOpenen(ctx, r) && !(await zichtbaarViaLogboek(tx, ctx, r.id))) return null;
+    if (!magOpenen(ctx, r) && !(await zichtbaarViaLogboek(tx, ctx, r.id)) && !(await zichtbaarViaDocument(tx, ctx, r.id))) return null;
     return r;
   });
   if (!b) return null;
