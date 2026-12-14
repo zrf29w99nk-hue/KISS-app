@@ -4,7 +4,7 @@ Versie 0.2, 14 december 2026 (antwoorden van Rob verwerkt). Legende: **[VASTGELE
 
 Afbakening volgens het fundamentdocument (§3, stap 6): documentmodel met versies en status, bibliotheekoverzicht, upload van eigen documenten, blanco sjablonen. Klaar wanneer: een document dat op twee plaatsen zichtbaar is, aantoonbaar hetzelfde document is, en oudere versies raadpleegbaar blijven. Beide zijn getest (databanktest en in de browser).
 
-Niet in deze stap: procedures opstellen via instelbare sjablonen (stap 12), beleidsverklaring en logo (stap 7), documenten van latere hoofdstukken (audit, meldingen, inspecties), centrale KIS-sjablonen voor alle klanten (zie vraag 3), goedkeuringsflow met meerdere personen, PDF-export.
+Niet in deze stap: procedures opstellen via instelbare sjablonen (stap 12), beleidsverklaring en logo (stap 7), documenten van latere hoofdstukken (audit, meldingen, inspecties), centrale KIS-sjablonen voor alle klanten (beslist: stap 12), goedkeuringsflow met meerdere personen, PDF-export.
 
 ## Wat werkt
 
