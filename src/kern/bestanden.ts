@@ -210,6 +210,23 @@ async function zichtbaarViaDocument(tx: Tx, ctx: BedrijfsContext, bestandId: str
 }
 
 /**
+ * Stap 8: een bestand is ook te openen als het een actieve bijlage is van een
+ * actie die de gebruiker mag zien: met de module acties op zien, of als
+ * verantwoordelijke van die actie (Mijn taken).
+ */
+async function zichtbaarViaActie(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
+  const [r] = await tx.execute<{ ok: boolean }>(sql`select exists (
+      select 1 from bestand_gebruik g
+      join actie a on a.id::text = g.eigenaar_id and a.bedrijf_id = g.bedrijf_id
+      where g.bestand_id = ${bestandId}::uuid and g.eigenaar_type = 'actie'
+        and g.beeindigd_op is null and g.bedrijf_id = ${ctx.bedrijf.id}::uuid and a.verwijderd_op is null
+        and (${heeftRecht(ctx, "acties.lezen")} or exists (select 1 from persoon p
+             where p.id = a.verantwoordelijke_id and p.gebruiker_id = ${ctx.gebruiker.id}))
+    ) as ok`);
+  return !!r?.ok;
+}
+
+/**
  * Stap 7: het huidige logo van het bedrijf is zichtbaar voor iedereen met
  * toegang tot het bedrijf (het staat in de kopbalk). Een vroeger logo niet.
  */
@@ -253,7 +270,8 @@ export async function bestandVoorDownload(ctx: BedrijfsContext, id: string) {
     const [r] = await tx.select().from(bestand).where(and(eq(bestand.id, id), eq(bestand.bedrijfId, ctx.bedrijf.id)));
     if (!r || r.fysiekVerwijderdOp) return null;
     if (!magOpenen(ctx, r) && !(await isHuidigLogo(tx, ctx, r.id))
-      && !(await zichtbaarViaLogboek(tx, ctx, r.id)) && !(await zichtbaarViaDocument(tx, ctx, r.id))) return null;
+      && !(await zichtbaarViaLogboek(tx, ctx, r.id)) && !(await zichtbaarViaDocument(tx, ctx, r.id))
+      && !(await zichtbaarViaActie(tx, ctx, r.id))) return null;
     return r;
   });
   if (!b) return null;

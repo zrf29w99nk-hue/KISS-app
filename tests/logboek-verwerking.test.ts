@@ -285,7 +285,7 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
     expect(h?.gebeurtenissen[2].toelichting).toMatch(/koppeling/);
     expect(h?.koppelingen.map((x) => x.doelType)).toEqual(["melding"]);
     await expect(koppelLogboekitem(await ctx(prevA, A), r.id, { type: "melding", id: "test-melding-1" })).rejects.toThrow(/bestaat al/);
-    await expect(koppelLogboekitem(await ctx(gewoneA, A), r.id, { type: "actie", id: "x" })).rejects.toThrow(/geen toegang/i);
+    await expect(koppelLogboekitem(await ctx(gewoneA, A), r.id, { type: "inspectie", id: "x" })).rejects.toThrow(/geen toegang/i);
     // Een koppeling kan in een ander bedrijf niet bestaan.
     await expect(koppelLogboekitem(await ctx(adminB, B), r.id, { type: "melding", id: "y" })).rejects.toThrow(/Onbekend/);
     await ontkoppel(await ctx(prevA, A), k);
@@ -296,13 +296,13 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
     const p = await ctx(prevA, A);
     const r = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Naar melding en actie" });
     await koppelLogboekitem(p, r.id, { type: "melding", id: "MEL-1" });
-    await koppelLogboekitem(p, r.id, { type: "actie", id: "ACT-1" });
+    await koppelLogboekitem(p, r.id, { type: "inspectie", id: "INS-1" });
     await wijzigStatus(p, r.id, "verwerkt");
     const zonder = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Zonder koppeling" });
     await wijzigStatus(p, zonder.id, "in_verwerking");
     await wijzigStatus(p, zonder.id, "verwerkt");
     const g = async (id: string) => (await historiekVan(p, id))!.gebeurtenissen.filter((x) => x.soort === "status_gewijzigd").map((x) => x.gegevens);
-    expect(await g(r.id)).toEqual([{ koppelingen: [{ type: "melding", id: "MEL-1" }, { type: "actie", id: "ACT-1" }] }]);
+    expect(await g(r.id)).toEqual([{ koppelingen: [{ type: "melding", id: "MEL-1" }, { type: "inspectie", id: "INS-1" }] }]);
     expect(await g(zonder.id)).toEqual([{}, { koppelingen: [] }]);
   });
 
@@ -340,14 +340,14 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
 
   it("een gekoppeld item kan niet via de gewone verwijderfunctie verdwijnen (app én databank)", async () => {
     const r = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Gekoppeld, blijft" });
-    await koppelLogboekitem(await ctx(prevA, A), r.id, { type: "actie", id: "ACT-test" });
+    await koppelLogboekitem(await ctx(prevA, A), r.id, { type: "inspectie", id: "INS-test" });
     await expect(verwijderLogboekitem(await ctx(prevA, A), r.id)).rejects.toThrow(/gekoppeld/);
     await expect(verwijderLogboekitem(await ctx(gewoneA, A), r.id)).rejects.toThrow(/gekoppeld|verwijderen/);
     await expect(c`update logboekitem set verwijderd_op = now() where id = ${r.id}`).rejects.toThrow(/KIS_LOGBOEK_GEKOPPELD/);
     // Een verwijderd item kan niet gekoppeld worden.
     const d = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Weg" });
     await verwijderLogboekitem(await ctx(gewoneA, A), d.id);
-    await expect(koppelLogboekitem(await ctx(prevA, A), d.id, { type: "actie", id: "ACT-2" })).rejects.toThrow(/Onbekend|verwijderd/);
+    await expect(koppelLogboekitem(await ctx(prevA, A), d.id, { type: "inspectie", id: "INS-2" })).rejects.toThrow(/Onbekend|verwijderd/);
   });
 
   /* ---------- Historiek is onveranderlijk ---------- */

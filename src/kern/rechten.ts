@@ -61,17 +61,30 @@ export const RECHTEN = [
   "bibliotheek.beheren",
   /** Documentsoorten van de bibliotheek (enkel admin). */
   "bibliotheek.instellingen",
+  /** Acties, GPP en JAP bekijken (module gpp-jap: zien). */
+  "acties.lezen",
+  /** Acties aanmaken, wijzigen, plannen, schrappen; plannen aanmaken en vaststellen (module gpp-jap: bewerken). */
+  "acties.beheren",
+  /** Domeinlijst van de acties (enkel admin). */
+  "acties.instellingen",
+  /**
+   * Mijn taken: de acties waarvoor je zelf verantwoordelijk bent bekijken en
+   * opvolgen (voortgang, status tot afgehandeld), ook zonder niveau op de
+   * module. BESLIST door Rob (2026-12-14). Altijd.
+   */
+  "taken.eigen",
 ] as const;
 export type Recht = (typeof RECHTEN)[number];
 
 /** Rechten die elke gebruiker heeft, los van de moduleniveaus. */
-const BASISRECHTEN: readonly Recht[] = ["logboek.invoeren", "bestanden.opladen"];
+const BASISRECHTEN: readonly Recht[] = ["logboek.invoeren", "bestanden.opladen", "taken.eigen"];
 
 /** Welke rechten een moduleniveau geeft. "bewerken" omvat "zien". */
 const MODULE_RECHTEN: Record<string, { zien: readonly Recht[]; bewerken: readonly Recht[] }> = {
   logboek: { zien: ["logboek.lezen"], bewerken: ["logboek.verwerken"] },
   bedrijfsprofiel: { zien: ["bedrijfsprofiel.lezen"], bewerken: ["bedrijfsprofiel.wijzigen"] },
   bibliotheek: { zien: ["bibliotheek.lezen"], bewerken: ["bibliotheek.beheren"] },
+  "gpp-jap": { zien: ["acties.lezen"], bewerken: ["acties.beheren"] },
 };
 
 export const ROL_NAMEN: Record<Rol, string> = {

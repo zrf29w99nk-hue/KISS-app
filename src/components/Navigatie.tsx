@@ -20,6 +20,7 @@ export async function Navigatie() {
       {ctx && (
         <>
           <Link href="/" className="nav-item">Beginscherm</Link>
+          <Link href="/taken" className="nav-item">Mijn taken</Link>
           <p className="nav-kop">Hoofdstukken</p>
           {fase1.map((m) => (
             <Link key={m.slug} href={`/${m.slug}`} className="nav-item">

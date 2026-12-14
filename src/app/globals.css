@@ -109,3 +109,22 @@ details.verwijderen summary { cursor: pointer; color: #8a1c1f; }
   .kop, .nav, .voet, .profieltabs, details, .uitleg { display: none !important; }
   .inhoud { padding: 0; max-width: none; }
 }
+
+/* Stap 8: acties, GPP en JAP */
+.status-open { background: #e3eefa; color: #1f4e79; }
+.status-in_uitvoering { background: #fff1cc; color: #6b4e00; }
+.status-uitgevoerd { background: #dff3e4; color: #1e6b33; }
+.status-vastgesteld { background: #dff3e4; color: #1e6b33; }
+.status-gewijzigd { background: #fde2e1; color: #8a1c1f; }
+.badge-onvolledig { background: #fff1cc; color: #6b4e00; }
+.badge-verstreken { background: #fde2e1; color: #8a1c1f; }
+.melding-concept { border: 2px dashed #b07d00; background: #fff8e1; }
+.voortgang { display: inline-block; width: 4rem; height: .5rem; background: #e1e6eb; border-radius: 999px; overflow: hidden; vertical-align: middle; margin-right: .3rem; }
+.voortgang > span { display: block; height: 100%; background: #2e7d4f; }
+.planregel { display: flex; flex-wrap: wrap; gap: .4rem; align-items: end; margin: 0; }
+.planregel label { font-size: .8rem; }
+.planregel input, .planregel select { max-width: 11rem; }
+@media print {
+  .geen-print, .tabbladen, form { display: none !important; }
+  .melding-concept { border: 2px dashed #000; }
+}
