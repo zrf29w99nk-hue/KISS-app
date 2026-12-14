@@ -25,6 +25,7 @@ import {
 import {
   laatVervallen, maakDocument, maakVersieDefinitief, neemOpnieuwInGebruik, schrapConcept, voegVersieToe, wijzigDocument,
 } from "@/kern/documenten";
+import { hernoemSoort, verplaatsSoort, voegSoortToe, zetSoortActief } from "@/kern/document-soorten";
 import {
   archiveer, herstel, maakVerwijderingOngedaan, verwijderLogboekitem, wijzigArchieftermijn, wijzigStatus,
 } from "@/kern/logboek-verwerking";
@@ -451,7 +452,7 @@ export async function nieuwDocumentActie(_: ActieStaat | null, fd: FormData): Pr
   try {
     const ctx = await contextVoorActie(fd);
     r = await maakDocument(ctx, documentUit(fd), await documentBestand(fd), {
-      definitief: tekst(fd, "definitief") === "ja", wijziging: tekst(fd, "wijziging"),
+      definitief: tekst(fd, "definitief") === "ja", wijziging: tekst(fd, "wijziging"), versielabel: tekst(fd, "versielabel"),
     });
   } catch (e) { return { fout: foutBoodschap(e) }; }
   ververs();
@@ -470,7 +471,7 @@ async function documentHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<ty
 
 export async function nieuweVersieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   const definitief = tekst(fd, "definitief") === "ja";
-  return documentHandeling(fd, async (ctx, id) => voegVersieToe(ctx, id, await documentBestand(fd), { definitief, wijziging: tekst(fd, "wijziging") }),
+  return documentHandeling(fd, async (ctx, id) => voegVersieToe(ctx, id, await documentBestand(fd), { definitief, wijziging: tekst(fd, "wijziging"), versielabel: tekst(fd, "versielabel") }),
     definitief ? "Nieuwe versie toegevoegd en definitief gemaakt." : "Nieuwe conceptversie toegevoegd.");
 }
 
@@ -493,4 +494,34 @@ export async function laatVervallenActie(_: ActieStaat | null, fd: FormData): Pr
 
 export async function opnieuwInGebruikActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   return documentHandeling(fd, (ctx, id) => neemOpnieuwInGebruik(ctx, id), "Document opnieuw in gebruik.");
+}
+
+/* ---------- Bibliotheek: documentsoorten (stap 6 nazorg) ---------- */
+
+async function soortHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>) => Promise<unknown>, ok: string): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/bibliotheek", "layout");
+  revalidatePath("/bedrijfsprofiel");
+  return { ok };
+}
+
+export async function voegSoortToeActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return soortHandeling(fd, (ctx) => voegSoortToe(ctx, tekst(fd, "naam")), "Soort toegevoegd.");
+}
+
+export async function hernoemSoortActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return soortHandeling(fd, (ctx) => hernoemSoort(ctx, tekst(fd, "code"), tekst(fd, "naam")), "Naam bewaard.");
+}
+
+export async function zetSoortActiefActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const aan = tekst(fd, "actief") === "ja";
+  return soortHandeling(fd, (ctx) => zetSoortActief(ctx, tekst(fd, "code"), aan), aan ? "Ingeschakeld." : "Uitgeschakeld.");
+}
+
+export async function verplaatsSoortActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const richting = tekst(fd, "richting") === "op" ? "op" : "neer";
+  return soortHandeling(fd, (ctx) => verplaatsSoort(ctx, tekst(fd, "code"), richting), "Volgorde gewijzigd.");
 }

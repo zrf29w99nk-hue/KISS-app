@@ -11,8 +11,9 @@
  * - De bibliotheek is een overzicht, geen aparte opslag. Een hoofdstuk dat
  *   een document toont (nu: bedrijfsprofiel voor basisdocumenten) leest
  *   hetzelfde document met dezelfde versies.
- * - Zichtbaarheid (VOORSTEL): iedereen met "bibliotheek.lezen" ziet de
- *   definitieve versies van niet-vertrouwelijke, niet-vervallen documenten.
+ * - Zichtbaarheid: iedereen met "bibliotheek.lezen" ziet de geldende versie
+ *   van niet-vertrouwelijke, niet-vervallen documenten (BESLIST door Rob,
+ *   2026-12-14: enkel de geldende, geen vervangen versies).
  *   Wie "bibliotheek.beheren" heeft, ziet alles: concepten, geschrapte
  *   versies, vertrouwelijke en vervallen documenten.
  *
@@ -25,8 +26,8 @@ import { heeftRecht } from "./rechten";
 import { metNieuweBestanden, registreerGebruikInTx, vertaalDatabankfout, type NieuwBestand } from "./bestanden";
 import { GeenToegang, KisFout, vereisRecht, type BedrijfsContext } from "./toegang";
 import {
-  controleerDocument, controleerVervalReden, controleerWijziging, documentNummer, documentStatus,
-  DOCUMENT_SOORTEN, type DocumentInvoer, type DocumentStatus,
+  controleerDocument, controleerVersielabel, controleerVervalReden, controleerWijziging, documentNummer, documentStatus,
+  SOORT_SJABLOON, type DocumentInvoer, type DocumentStatus,
 } from "./document-regels";
 
 /** Soort eigenaar in bestand_gebruik. */
@@ -44,6 +45,7 @@ function vertaalDocumentfout(e: unknown): never {
   if (t.includes("KIS_DOCUMENT_VERVALLEN")) throw new KisFout("Dit document is vervallen. Neem het eerst opnieuw in gebruik.");
   if (t.includes("KIS_DOCUMENT_CONCEPT")) throw new KisFout("Er is nog een conceptversie. Maak die definitief of schrap ze eerst.");
   if (t.includes("KIS_VERSIE_VASTGESTELD")) throw new KisFout("Een definitieve of geschrapte versie kan niet meer gewijzigd worden. Laad een nieuwe versie op.");
+  if (t.includes("KIS_SOORT_ONGELDIG")) throw new KisFout("Deze soort bestaat niet (meer) of is uitgeschakeld. Kies een andere soort.");
   if (t.includes("document_versie_een_concept")) throw new KisFout("Er is al een conceptversie. Maak die eerst definitief of schrap ze.");
   return vertaalDatabankfout(e);
 }
@@ -77,6 +79,8 @@ export interface VersieOpties {
   definitief?: boolean;
   /** Wat is er gewijzigd (optioneel). */
   wijziging?: string | null;
+  /** Eigen versielabel van de klant (optioneel), bv. "2.1" of "rev. B". */
+  versielabel?: string | null;
 }
 
 function vereisBestand(b: NieuwBestand | null | undefined): NieuwBestand {
@@ -89,6 +93,7 @@ async function nieuweVersieInTx(
 ): Promise<{ id: string; versienummer: number }> {
   const [v] = await tx.insert(documentVersie).values({
     bedrijfId: ctx.bedrijf.id, documentId, bestandId, wijziging: controleerWijziging(opties.wijziging),
+    versielabel: controleerVersielabel(opties.versielabel),
     // versienummer zet de databank zelf (trigger); deze waarde wordt overschreven.
     versienummer: 0, aangemaaktDoor: ctx.gebruiker.id,
   }).returning({ id: documentVersie.id, versienummer: documentVersie.versienummer });
@@ -110,6 +115,7 @@ export async function maakDocument(
   vereisRecht(ctx, "bibliotheek.beheren");
   const g = controleerDocument(invoer); // eerst: zonder geldige gegevens wordt ook geen bestand opgeslagen
   controleerWijziging(opties.wijziging);
+  controleerVersielabel(opties.versielabel);
   const b = vereisBestand(inhoud);
   return metNieuweBestanden(ctx, [b], async (tx, [bestandId]) => {
     const [d] = await tx.insert(document).values({
@@ -129,6 +135,7 @@ export async function voegVersieToe(
   vereisRecht(ctx, "bibliotheek.beheren");
   if (!UUID.test(documentId)) throw new KisFout("Onbekend document.");
   controleerWijziging(opties.wijziging);
+  controleerVersielabel(opties.versielabel);
   const b = vereisBestand(inhoud);
   return metNieuweBestanden(ctx, [b], async (tx, [bestandId]) => {
     const d = await leesDocument(tx, ctx, documentId, true);
@@ -234,9 +241,9 @@ export async function lijstDocumenten(ctx: BedrijfsContext, filter: DocumentFilt
       : or(ilike(document.titel, zoekPatroon(zoek)), ilike(document.omschrijving, zoekPatroon(zoek))));
   }
   const weergave = filter.weergave ?? "documenten";
-  if (weergave === "sjablonen") voorwaarden.push(eq(document.soort, "sjabloon"));
-  else if (weergave === "documenten") voorwaarden.push(sql`${document.soort} <> 'sjabloon'`);
-  if (filter.soort && DOCUMENT_SOORTEN.some((s) => s.code === filter.soort)) voorwaarden.push(eq(document.soort, filter.soort));
+  if (weergave === "sjablonen") voorwaarden.push(eq(document.soort, SOORT_SJABLOON));
+  else if (weergave === "documenten") voorwaarden.push(sql`${document.soort} <> ${SOORT_SJABLOON}`);
+  if (filter.soort && /^[a-z0-9_]{1,40}$/.test(filter.soort)) voorwaarden.push(eq(document.soort, filter.soort));
   if (filter.hoofdstuk) voorwaarden.push(eq(document.hoofdstuk, filter.hoofdstuk));
   // Standaard geen vervallen documenten; enkel als daar uitdrukkelijk om gevraagd wordt.
   if (filter.status === "vervallen") voorwaarden.push(isNotNull(document.vervallenOp));
@@ -287,7 +294,7 @@ export async function haalDocument(ctx: BedrijfsContext, id: string) {
     };
     const versies = await tx.select({
       id: documentVersie.id, versienummer: documentVersie.versienummer, status: documentVersie.status,
-      wijziging: documentVersie.wijziging, titelVastgesteld: documentVersie.titelVastgesteld,
+      wijziging: documentVersie.wijziging, versielabel: documentVersie.versielabel, titelVastgesteld: documentVersie.titelVastgesteld,
       aangemaaktOp: documentVersie.aangemaaktOp, auteur: user.name,
       definitiefOp: documentVersie.definitiefOp, definitiefDoor: documentVersie.definitiefDoor,
       geschraptOp: documentVersie.geschraptOp, geschraptDoor: documentVersie.geschraptDoor,
@@ -296,13 +303,14 @@ export async function haalDocument(ctx: BedrijfsContext, id: string) {
       .from(documentVersie)
       .innerJoin(bestand, and(eq(bestand.id, documentVersie.bestandId), eq(bestand.bedrijfId, documentVersie.bedrijfId)))
       .innerJoin(user, eq(user.id, documentVersie.aangemaaktDoor))
-      .where(and(eq(documentVersie.documentId, d.id), eq(documentVersie.bedrijfId, ctx.bedrijf.id),
-        beheer ? undefined : eq(documentVersie.status, "definitief")))
+      .where(and(eq(documentVersie.documentId, d.id), eq(documentVersie.bedrijfId, ctx.bedrijf.id)))
       .orderBy(desc(documentVersie.versienummer));
-    const metNamen = await Promise.all(versies.map(async (v) => ({
+    const geldendeVersie = versies.filter((v) => v.status === "definitief").reduce<number | null>((m, v) => Math.max(m ?? 0, v.versienummer), null);
+    // BESLIST door Rob (2026-12-14): zonder beheerrecht enkel de geldende versie.
+    const zichtbareVersies = beheer ? versies : versies.filter((v) => v.status === "definitief" && v.versienummer === geldendeVersie);
+    const metNamen = await Promise.all(zichtbareVersies.map(async (v) => ({
       ...v, definitiefDoorNaam: await naamVan(v.definitiefDoor), geschraptDoorNaam: await naamVan(v.geschraptDoor),
     })));
-    const geldendeVersie = versies.filter((v) => v.status === "definitief").reduce<number | null>((m, v) => Math.max(m ?? 0, v.versienummer), null);
     return {
       ...d, nummer: documentNummer(d), geldendeVersie, status: documentStatus({ vervallenOp: d.vervallenOp, geldendeVersie }),
       versies: metNamen,

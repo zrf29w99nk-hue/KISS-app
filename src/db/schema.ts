@@ -545,6 +545,11 @@ export const documentVersie = pgTable("document_versie", {
   status: text("status").notNull().default("concept"),
   /** Wat is er gewijzigd tegenover de vorige versie (optioneel). */
   wijziging: text("wijziging"),
+  /**
+   * Eigen versielabel van de klant (optioneel), bv. "2.1" of "rev. B", naast
+   * het automatische versienummer. BESLIST door Rob (2026-12-14).
+   */
+  versielabel: text("versielabel"),
   titelVastgesteld: text("titel_vastgesteld"),
   aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
   aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
@@ -559,3 +564,23 @@ export const documentVersie = pgTable("document_versie", {
   uniqueIndex("document_versie_een_concept").on(t.documentId).where(sql`${t.status} = 'concept'`),
   index("document_versie_document_idx").on(t.bedrijfId, t.documentId),
 ]);
+
+/**
+ * Documentsoorten per bedrijf (stap 6 nazorg). BESLIST door Rob (2026-12-14):
+ * op maat van de klant aan te passen, KIS geeft een basislijst mee (trigger op
+ * bedrijf). Zoals de logboekcategorieën: vaste code, naam mag wijzigen, nooit
+ * verwijderen, enkel uitschakelen. De soort "sjabloon" is nodig voor het
+ * tabblad Blanco sjablonen en kan niet uitgeschakeld worden.
+ */
+export const documentSoort = pgTable("document_soort", {
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  code: text("code").notNull(),
+  naam: text("naam").notNull(),
+  volgorde: integer("volgorde").notNull(),
+  actief: boolean("actief").notNull().default(true),
+  standaard: boolean("standaard").notNull().default(false),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [primaryKey({ columns: [t.bedrijfId, t.code] })]);

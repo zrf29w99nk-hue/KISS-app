@@ -5,9 +5,10 @@ import { heeftRecht } from "@/kern/rechten";
 import { moduleBeschikbaar } from "@/kern/toegang";
 import { haalDocument } from "@/kern/documenten";
 import {
-  DOCUMENT_HOOFDSTUKKEN, DOCUMENT_STATUS_NAMEN, hoofdstukNaam, soortNaam, teHerzien, versieRol,
+  DOCUMENT_HOOFDSTUKKEN, DOCUMENT_STATUS_NAMEN, hoofdstukNaam, soortNaam, teHerzien, versieNaam, versieRol,
 } from "@/kern/document-regels";
 import { vandaag } from "@/kern/profiel-regels";
+import { soortenVan } from "@/kern/document-soorten";
 import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
 import {
   laatVervallenActie, nieuweVersieActie, opnieuwInGebruikActie, schrapConceptActie, versieDefinitiefActie, wijzigDocumentActie,
@@ -27,7 +28,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
   if (!(await moduleBeschikbaar(ctx, "bibliotheek"))) return <GeenToegangMelding tekst={`De bibliotheek zit niet in het abonnement van ${ctx.bedrijf.naam}.`} />;
   if (!heeftRecht(ctx.rol, "bibliotheek.lezen")) return <GeenToegangMelding tekst="Je hebt geen toegang tot de bibliotheek." />;
   // Bestaat niet in dit bedrijf of niet zichtbaar voor jou: in beide gevallen "niet gevonden".
-  const d = await haalDocument(ctx, id);
+  const [d, soorten] = await Promise.all([haalDocument(ctx, id), soortenVan(ctx)]);
   if (!d) notFound();
   const b = ctx.bedrijf.id;
   const vervallen = d.status === "vervallen";
@@ -55,7 +56,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
       <dl className="kenmerken">
         <dt>Status</dt><dd><span className={`status status-${d.status}`}>{DOCUMENT_STATUS_NAMEN[d.status]}</span>
           {d.status === "concept" && <span className="uitleg"> · nog geen definitieve versie; enkel beheerders zien dit document</span>}</dd>
-        <dt>Soort</dt><dd>{soortNaam(d.soort)}</dd>
+        <dt>Soort</dt><dd>{soortNaam(d.soort, soorten)}</dd>
         <dt>Getoond in</dt><dd>{plaatsen.map((h, i) => <span key={h.code}>{i > 0 && ", "}<Link href={h.pad}>{h.code === "bibliotheek" ? "Bibliotheek" : hoofdstukNaam(h.code)}</Link></span>)}
           <span className="uitleg"> · overal hetzelfde document {d.nummer}</span></dd>
         {d.vertrouwelijk && <><dt>Zichtbaarheid</dt><dd><span className="badge badge-vertrouwelijk">Vertrouwelijk</span> enkel voor wie de bibliotheek beheert</dd></>}
@@ -71,21 +72,23 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
       <h2>Geldende versie</h2>
       {geldend ? (
         <p>
-          <strong>v{geldend.versienummer}</strong> · <a href={`/bestanden/${geldend.bestandId}`}>{geldend.bestandNaam}</a>
+          <strong>{versieNaam(geldend)}</strong> · <a href={`/bestanden/${geldend.bestandId}`}>{geldend.bestandNaam}</a>
           {kanTonen(geldend.mimeType) && <> · <a href={`/bestanden/${geldend.bestandId}?weergave=tonen`} target="_blank" rel="noopener">tonen</a></>}
           <span className="uitleg"> · {grootte(geldend.grootte)} · definitief sinds {tijd(geldend.definitiefOp!)}{geldend.definitiefDoorNaam && <> door {geldend.definitiefDoorNaam}</>}</span>
         </p>
       ) : <p className="uitleg">Nog geen definitieve versie.</p>}
 
-      <h2>Versies</h2>
-      <p className="uitleg">Een definitieve versie verandert nooit meer. Oudere versies blijven raadpleegbaar.
-        {d.magBeheren ? " Concepten en geschrapte versies zie enkel jij en andere beheerders." : ""}</p>
+      <h2>{d.magBeheren ? "Versies" : "Versie"}</h2>
+      <p className="uitleg">
+        {d.magBeheren
+          ? "Een definitieve versie verandert nooit meer. Oudere versies blijven bewaard en raadpleegbaar voor beheerders van de bibliotheek. Concepten en geschrapte versies zie enkel jij en andere beheerders."
+          : "Je ziet de geldende versie. Oudere versies worden bewaard door de beheerders van de bibliotheek."}</p>
       <table className="tabel">
         <thead><tr><th>Versie</th><th>Status</th><th>Bestand</th><th>Wijziging</th><th>Opgeladen</th><th>Vastgesteld</th>{d.magBeheren && <th></th>}</tr></thead>
         <tbody>
           {d.versies.map((v) => (
             <tr key={v.id}>
-              <td>v{v.versienummer}</td>
+              <td>{versieNaam(v)}</td>
               <td><span className={`status status-${v.status === "definitief" && v.versienummer !== d.geldendeVersie ? "vervangen" : v.status}`}>{versieRol(v, d.geldendeVersie)}</span></td>
               <td>
                 <a href={`/bestanden/${v.bestandId}`}>{v.bestandNaam}</a>
@@ -127,7 +130,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
           <section className="vak vak-invoer">
             <h2>Nieuwe versie opladen</h2>
             {concept
-              ? <p className="melding">Er staat al een concept klaar (v{concept.versienummer}). Maak het definitief of schrap het voor je een nieuwe versie oplaadt.</p>
+              ? <p className="melding">Er staat al een concept klaar ({versieNaam(concept)}). Maak het definitief of schrap het voor je een nieuwe versie oplaadt.</p>
               : (
                 <ActieFormulier actie={nieuweVersieActie} knop="Versie opladen">
                   <input type="hidden" name="bedrijfId" value={b} />
@@ -143,7 +146,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
             <ActieFormulier actie={wijzigDocumentActie} knop="Bewaren">
               <input type="hidden" name="bedrijfId" value={b} />
               <input type="hidden" name="documentId" value={d.id} />
-              <DocumentVelden waarde={d} />
+              <DocumentVelden waarde={d} soorten={soorten} />
             </ActieFormulier>
           </details>
 

@@ -9,14 +9,16 @@ import { GeenToegangMelding } from "@/components/GeenToegang";
 import { adres, ProfielTabs } from "@/components/Profiel";
 import { DocumentenTabel } from "@/components/Documenten";
 import { documentenVanHoofdstuk, magBibliotheekBeheren } from "@/kern/documenten";
+import { soortenVan } from "@/kern/document-soorten";
 
 /** Bedrijfsprofiel deel I: overzicht, identiteit, NACE-codes en "wie doet wat". */
 export default async function Bedrijfsprofiel() {
   const ctx = await actiefBedrijf();
   if (!heeftRecht(ctx.rol, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
   const toonDocumenten = heeftRecht(ctx.rol, "bibliotheek.lezen");
-  const [p, basisdocumenten] = await Promise.all([
+  const [p, basisdocumenten, soorten] = await Promise.all([
     leesProfiel(ctx), toonDocumenten ? documentenVanHoofdstuk(ctx, "bedrijfsprofiel") : Promise.resolve([]),
+    toonDocumenten ? soortenVan(ctx) : Promise.resolve([]),
   ]);
   const beheer = magProfielWijzigen(ctx);
   const b = p.bedrijf;
@@ -167,7 +169,7 @@ export default async function Bedrijfsprofiel() {
             Het is telkens hetzelfde document als in de bibliotheek, geen kopie.
             {magBibliotheekBeheren(ctx) && <> Een basisdocument toevoegen doe je in de <Link href="/bibliotheek">bibliotheek</Link> (&quot;Ook tonen in: Bedrijfsprofiel&quot;).</>}
           </p>
-          {basisdocumenten.length === 0 ? <p className="uitleg">Nog geen basisdocumenten.</p> : <DocumentenTabel documenten={basisdocumenten} />}
+          {basisdocumenten.length === 0 ? <p className="uitleg">Nog geen basisdocumenten.</p> : <DocumentenTabel documenten={basisdocumenten} soorten={soorten} />}
         </>
       )}
       <p>

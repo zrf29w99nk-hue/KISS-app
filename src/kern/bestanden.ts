@@ -191,7 +191,7 @@ async function zichtbaarViaLogboek(tx: Tx, ctx: BedrijfsContext, bestandId: stri
 /**
  * Stap 6: een bestand is ook te openen als het de inhoud is van een
  * documentversie die de gebruiker mag zien. Zonder beheerrecht op de
- * bibliotheek: enkel definitieve versies van niet-vertrouwelijke, niet-vervallen documenten.
+ * bibliotheek: enkel de geldende versie van niet-vertrouwelijke, niet-vervallen documenten.
  */
 async function zichtbaarViaDocument(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
   if (!heeftRecht(ctx.rol, "bibliotheek.lezen")) return false;
@@ -200,7 +200,9 @@ async function zichtbaarViaDocument(tx: Tx, ctx: BedrijfsContext, bestandId: str
       select 1 from document_versie v
       join document d on d.id = v.document_id and d.bedrijf_id = v.bedrijf_id
       where v.bestand_id = ${bestandId}::uuid and v.bedrijf_id = ${ctx.bedrijf.id}::uuid
-        and (${beheer} or (v.status = 'definitief' and not d.vertrouwelijk and d.vervallen_op is null))
+        and (${beheer} or (v.status = 'definitief' and not d.vertrouwelijk and d.vervallen_op is null
+          and v.versienummer = (select max(w.versienummer) from document_versie w
+                                where w.document_id = v.document_id and w.status = 'definitief')))
     ) as ok`);
   return !!r?.ok;
 }

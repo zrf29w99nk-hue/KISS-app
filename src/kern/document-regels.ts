@@ -11,8 +11,15 @@ export const MAX_DOC_OMSCHRIJVING = 4000;
 export const MAX_WIJZIGING = 2000;
 export const MAX_VERVAL_REDEN = 500;
 
+export const MAX_VERSIELABEL = 30;
+export const MAX_SOORTEN = 40;
+/** Soort die het tabblad Blanco sjablonen voedt; kan niet uitgeschakeld worden. */
+export const SOORT_SJABLOON = "sjabloon";
+
 /**
- * VOORSTEL: soorten documenten. Vaste lijst (de databank kent dezelfde codes).
+ * Basislijst van documentsoorten die elk bedrijf meekrijgt (de databank zet ze
+ * klaar, migratie 0015). BESLIST door Rob (2026-12-14): elk bedrijf past de
+ * lijst op maat aan (tabel document_soort). Deze lijst dient enkel als basis.
  * "Sjabloon" = een blanco sjabloon van het bedrijf; de bibliotheek toont die apart.
  */
 export const DOCUMENT_SOORTEN = [
@@ -28,10 +35,13 @@ export const DOCUMENT_SOORTEN = [
   { code: "sjabloon", naam: "Sjabloon (blanco)" },
   { code: "andere", naam: "Andere" },
 ] as const;
-export type DocumentSoort = (typeof DOCUMENT_SOORTEN)[number]["code"];
 
-export function soortNaam(code: string): string {
-  return DOCUMENT_SOORTEN.find((s) => s.code === code)?.naam ?? code;
+/** Een soort uit de lijst van het bedrijf. */
+export interface Soort { code: string; naam: string; actief: boolean }
+
+/** Naam van een soort in de lijst van het bedrijf; de code zelf als ze (onverwacht) ontbreekt. */
+export function soortNaam(code: string, lijst: readonly Pick<Soort, "code" | "naam">[]): string {
+  return lijst.find((s) => s.code === code)?.naam ?? code;
 }
 
 /**
@@ -74,6 +84,17 @@ export function documentStatus(d: { vervallenOp: Date | null; geldendeVersie: nu
   return d.geldendeVersie ? "geldig" : "concept";
 }
 
+/** Weergave van een versie: "v2" of "v2 (rev. B)" met het eigen label van de klant. */
+export function versieNaam(v: { versienummer: number; versielabel?: string | null }): string {
+  return v.versielabel ? `v${v.versienummer} (${v.versielabel})` : `v${v.versienummer}`;
+}
+
+export function controleerVersielabel(tekst: string | null | undefined): string | null {
+  const t = (tekst ?? "").replace(/\s+/g, " ").trim() || null;
+  if (t && t.length > MAX_VERSIELABEL) throw new KisFout(`Het versielabel is te lang (maximaal ${MAX_VERSIELABEL} tekens).`);
+  return t;
+}
+
 /** Rol van een versie in de lijst: geldende, vervangen (oudere definitieve), concept of geschrapt. */
 export function versieRol(v: { status: string; versienummer: number }, geldendeVersie: number | null): string {
   if (v.status === "definitief") return v.versienummer === geldendeVersie ? "Geldende versie" : "Vervangen";
@@ -95,7 +116,7 @@ export interface DocumentInvoer {
 }
 
 export interface GecontroleerdDocument {
-  titel: string; omschrijving: string | null; soort: DocumentSoort; hoofdstuk: DocumentHoofdstuk;
+  titel: string; omschrijving: string | null; soort: string; hoofdstuk: DocumentHoofdstuk;
   vertrouwelijk: boolean; herzienTegen: string | null;
 }
 
@@ -109,11 +130,12 @@ export function controleerDocument(i: DocumentInvoer): GecontroleerdDocument {
     throw new KisFout(`De omschrijving is te lang (maximaal ${MAX_DOC_OMSCHRIJVING} tekens).`);
   }
   const soort = (i.soort ?? "").trim() || "andere";
-  if (!DOCUMENT_SOORTEN.some((s) => s.code === soort)) throw new KisFout("Onbekende soort document.");
+  // Of de soort bestaat en actief is, controleert de databank (lijst per bedrijf).
+  if (!/^[a-z0-9_]{1,40}$/.test(soort)) throw new KisFout("Onbekende soort document.");
   const hoofdstuk = (i.hoofdstuk ?? "").trim() || "bibliotheek";
   if (!DOCUMENT_HOOFDSTUKKEN.some((h) => h.code === hoofdstuk)) throw new KisFout("Onbekend hoofdstuk.");
   return {
-    titel, omschrijving, soort: soort as DocumentSoort, hoofdstuk: hoofdstuk as DocumentHoofdstuk,
+    titel, omschrijving, soort, hoofdstuk: hoofdstuk as DocumentHoofdstuk,
     vertrouwelijk: i.vertrouwelijk === true, herzienTegen: controleerDatum(i.herzienTegen, "Te herzien tegen"),
   };
 }
