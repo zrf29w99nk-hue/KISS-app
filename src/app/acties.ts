@@ -23,6 +23,9 @@ import {
   hernoemCategorie, verplaatsCategorie, voegCategorieToe, zetCategorieActief,
 } from "@/kern/logboek-categorieen";
 import {
+  laatVervallen, maakDocument, maakVersieDefinitief, neemOpnieuwInGebruik, schrapConcept, voegVersieToe, wijzigDocument,
+} from "@/kern/documenten";
+import {
   archiveer, herstel, maakVerwijderingOngedaan, verwijderLogboekitem, wijzigArchieftermijn, wijzigStatus,
 } from "@/kern/logboek-verwerking";
 
@@ -31,6 +34,8 @@ export interface ActieStaat {
   ok?: string;
   /** Eenmalig getoond tijdelijk wachtwoord voor een nieuw account. */
   nieuwAccount?: { email: string; wachtwoord: string };
+  /** Net bewaard document (bibliotheek). */
+  nieuwDocument?: { id: string; nummer: string };
   /** Net bewaard logboekitem (snelle invoer). */
   nieuwItem?: { id: string; nummer: string };
 }
@@ -419,4 +424,73 @@ export async function kenRolToeActie(_: ActieStaat | null, fd: FormData): Promis
 
 export async function beeindigRolActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   return profielHandeling(fd, (ctx) => beeindigRol(ctx, tekst(fd, "toewijzingId"), tekst(fd, "tot")), "Rol beëindigd. Ze blijft in de historiek.");
+}
+
+/* ---------- Documenten en bibliotheek (stap 6) ---------- */
+
+async function documentBestand(fd: FormData): Promise<NieuwBestand | null> {
+  const f = fd.get("bestand");
+  if (!(f instanceof File) || f.size === 0) return null;
+  return { naam: f.name, inhoud: new Uint8Array(await f.arrayBuffer()) };
+}
+
+const documentUit = (fd: FormData) => ({
+  titel: tekst(fd, "titel"), omschrijving: tekst(fd, "omschrijving"), soort: tekst(fd, "soort"),
+  hoofdstuk: tekst(fd, "hoofdstuk"), vertrouwelijk: tekst(fd, "vertrouwelijk") === "ja", herzienTegen: tekst(fd, "herzienTegen"),
+});
+
+/** Documenten verschijnen in de bibliotheek én in het hoofdstuk dat ze toont: beide verversen. */
+function ververs(id?: string) {
+  revalidatePath("/bibliotheek");
+  if (id) revalidatePath(`/bibliotheek/${id}`);
+  revalidatePath("/bedrijfsprofiel");
+}
+
+export async function nieuwDocumentActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string; nummer: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await maakDocument(ctx, documentUit(fd), await documentBestand(fd), {
+      definitief: tekst(fd, "definitief") === "ja", wijziging: tekst(fd, "wijziging"),
+    });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  ververs();
+  return { ok: `Bewaard als ${r.nummer}.`, nieuwDocument: r };
+}
+
+async function documentHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>, id: string) => Promise<unknown>, ok: string): Promise<ActieStaat> {
+  const id = tekst(fd, "documentId");
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx, id);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  ververs(id);
+  return { ok };
+}
+
+export async function nieuweVersieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const definitief = tekst(fd, "definitief") === "ja";
+  return documentHandeling(fd, async (ctx, id) => voegVersieToe(ctx, id, await documentBestand(fd), { definitief, wijziging: tekst(fd, "wijziging") }),
+    definitief ? "Nieuwe versie toegevoegd en definitief gemaakt." : "Nieuwe conceptversie toegevoegd.");
+}
+
+export async function versieDefinitiefActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return documentHandeling(fd, (ctx) => maakVersieDefinitief(ctx, tekst(fd, "versieId")),
+    "Versie definitief gemaakt. Ze is nu de geldende versie en kan niet meer wijzigen.");
+}
+
+export async function schrapConceptActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return documentHandeling(fd, (ctx) => schrapConcept(ctx, tekst(fd, "versieId")), "Concept geschrapt. Het blijft zichtbaar in de historiek.");
+}
+
+export async function wijzigDocumentActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return documentHandeling(fd, (ctx, id) => wijzigDocument(ctx, id, documentUit(fd)), "Gegevens bewaard.");
+}
+
+export async function laatVervallenActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return documentHandeling(fd, (ctx, id) => laatVervallen(ctx, id, tekst(fd, "reden")), "Document vervallen. Alle versies blijven bewaard.");
+}
+
+export async function opnieuwInGebruikActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return documentHandeling(fd, (ctx, id) => neemOpnieuwInGebruik(ctx, id), "Document opnieuw in gebruik.");
 }

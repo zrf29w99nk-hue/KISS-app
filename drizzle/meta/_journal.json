@@ -85,6 +85,20 @@
       "when": 1796760147178,
       "tag": "0011_profiel_en_categorieen_regels",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797235733625,
+      "tag": "0012_documenten",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797235734340,
+      "tag": "0013_documenten_regels",
+      "breakpoints": true
     }
   ]
 }
