@@ -12,6 +12,10 @@ export async function Kopbalk() {
     <div className="actief-bedrijf">
       {ctx ? (
         <span className="bedrijfslabel" data-testid="actief-bedrijf">
+          {ctx.bedrijf.logoBestandId && (
+            // eslint-disable-next-line @next/next/no-img-element -- beveiligd bestand via KIS, geen publieke afbeelding
+            <img src={`/bestanden/${ctx.bedrijf.logoBestandId}?weergave=tonen`} alt="" className="bedrijfslogo" />
+          )}
           Actief bedrijf: <strong>{ctx.bedrijf.naam}</strong> <span className="rol">({ROL_NAMEN[ctx.rol]})</span>
         </span>
       ) : (

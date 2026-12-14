@@ -15,7 +15,9 @@ import {
 } from "@/app/acties";
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
-import { DocumentVelden, VersieVelden } from "@/components/Documenten";
+import { DocumentVelden, OndertekeningVelden, VersieVelden } from "@/components/Documenten";
+import { ondertekenaars, SOORT_BELEIDSVERKLARING } from "@/kern/profiel-deel2";
+import { datumNl } from "@/components/Profiel";
 import { tijd } from "@/components/LogboekLijst";
 
 const grootte = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} kB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
@@ -34,6 +36,13 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
   const vervallen = d.status === "vervallen";
   const geldend = d.versies.find((v) => v.status === "definitief" && v.versienummer === d.geldendeVersie);
   const concept = d.versies.find((v) => v.status === "concept");
+  // Stap 7: ondertekening tonen als ze ergens ingevuld is; invullen bij de beleidsverklaring.
+  const metOndertekening = d.soort === SOORT_BELEIDSVERKLARING || d.versies.some((v) => v.ondertekendDoorId || v.ondertekendOp);
+  const personen = d.magBeheren && d.soort === SOORT_BELEIDSVERKLARING ? await ondertekenaars(ctx) : [];
+  const ondertekening = (v: { ondertekendDoorNaam: string | null; ondertekendOp: string | null }) =>
+    v.ondertekendDoorNaam || v.ondertekendOp
+      ? <>{v.ondertekendDoorNaam ?? "—"}{v.ondertekendOp && <><br /><span className="uitleg">{datumNl(v.ondertekendOp)}</span></>}</>
+      : <span className="uitleg">—</span>;
   const plaatsen = DOCUMENT_HOOFDSTUKKEN.filter((h) => h.code === "bibliotheek" || h.code === d.hoofdstuk);
 
   return (
@@ -74,7 +83,8 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
         <p>
           <strong>{versieNaam(geldend)}</strong> · <a href={`/bestanden/${geldend.bestandId}`}>{geldend.bestandNaam}</a>
           {kanTonen(geldend.mimeType) && <> · <a href={`/bestanden/${geldend.bestandId}?weergave=tonen`} target="_blank" rel="noopener">tonen</a></>}
-          <span className="uitleg"> · {grootte(geldend.grootte)} · definitief sinds {tijd(geldend.definitiefOp!)}{geldend.definitiefDoorNaam && <> door {geldend.definitiefDoorNaam}</>}</span>
+          <span className="uitleg"> · {grootte(geldend.grootte)} · definitief sinds {tijd(geldend.definitiefOp!)}{geldend.definitiefDoorNaam && <> door {geldend.definitiefDoorNaam}</>}
+            {(geldend.ondertekendDoorNaam || geldend.ondertekendOp) && <> · ondertekend{geldend.ondertekendDoorNaam && <> door {geldend.ondertekendDoorNaam}</>}{geldend.ondertekendOp && <> op {datumNl(geldend.ondertekendOp)}</>}</>}</span>
         </p>
       ) : <p className="uitleg">Nog geen definitieve versie.</p>}
 
@@ -84,7 +94,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
           ? "Een definitieve versie verandert nooit meer. Oudere versies blijven bewaard en raadpleegbaar voor beheerders van de bibliotheek. Concepten en geschrapte versies zie enkel jij en andere beheerders."
           : "Je ziet de geldende versie. Oudere versies worden bewaard door de beheerders van de bibliotheek."}</p>
       <table className="tabel">
-        <thead><tr><th>Versie</th><th>Status</th><th>Bestand</th><th>Wijziging</th><th>Opgeladen</th><th>Vastgesteld</th>{d.magBeheren && <th></th>}</tr></thead>
+        <thead><tr><th>Versie</th><th>Status</th><th>Bestand</th><th>Wijziging</th><th>Opgeladen</th><th>Vastgesteld</th>{metOndertekening && <th>Ondertekend</th>}{d.magBeheren && <th></th>}</tr></thead>
         <tbody>
           {d.versies.map((v) => (
             <tr key={v.id}>
@@ -102,14 +112,16 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
                 {v.geschraptOp && <>Geschrapt {tijd(v.geschraptOp)}<br /><span className="uitleg">{v.geschraptDoorNaam}</span></>}
                 {v.status === "concept" && <span className="uitleg">—</span>}
               </td>
+              {metOndertekening && <td>{ondertekening(v)}</td>}
               {d.magBeheren && (
                 <td>
                   {v.status === "concept" && !vervallen && (
                     <>
-                      <ActieFormulier actie={versieDefinitiefActie} knop="Definitief maken" className="formulier-rij inline">
+                      <ActieFormulier actie={versieDefinitiefActie} knop="Definitief maken" className={personen.length > 0 || d.soort === SOORT_BELEIDSVERKLARING ? "formulier" : "formulier-rij inline"}>
                         <input type="hidden" name="bedrijfId" value={b} />
                         <input type="hidden" name="documentId" value={d.id} />
                         <input type="hidden" name="versieId" value={v.id} />
+                        {d.soort === SOORT_BELEIDSVERKLARING && <OndertekeningVelden personen={personen} compact />}
                       </ActieFormulier>
                       <ActieFormulier actie={schrapConceptActie} knop="Schrappen" className="formulier-rij inline" gevaar>
                         <input type="hidden" name="bedrijfId" value={b} />
@@ -136,6 +148,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
                   <input type="hidden" name="bedrijfId" value={b} />
                   <input type="hidden" name="documentId" value={d.id} />
                   <VersieVelden extensies={TOEGELATEN_EXTENSIES} maxMb={MAX_GROOTTE / 1024 / 1024} />
+                  {d.soort === SOORT_BELEIDSVERKLARING && <OndertekeningVelden personen={personen} />}
                 </ActieFormulier>
               )}
           </section>

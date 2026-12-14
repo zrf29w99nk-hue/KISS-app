@@ -92,6 +92,15 @@ export const bedrijf = pgTable("bedrijf", {
   telefoon: text("telefoon"),
   email: text("email"),
   website: text("website"),
+  /* Stap 7: bedrijfsprofiel deel II. */
+  /** Huisstijlkleur (#rrggbb) voor sjablonen en exports (stap 12). BESLIST door Rob (2026-12-14). */
+  huisstijlKleur: text("huisstijl_kleur"),
+  /** Huidig logo (PNG of JPG). Verwijzende sleutel naar bestand(id, bedrijf_id) staat in migratie 0019. */
+  logoBestandId: uuid("logo_bestand_id"),
+  /** Praktische noodgegevens voor het hele bedrijf (vrije tekst, geen wettelijke inhoud). */
+  noodVerzamelplaats: text("nood_verzamelplaats"),
+  noodEhbo: text("nood_ehbo"),
+  noodNummers: text("nood_nummers"),
 });
 
 /**
@@ -407,6 +416,10 @@ export const organisatieEenheid = pgTable("organisatie_eenheid", {
   adresPostcode: text("adres_postcode"),
   adresGemeente: text("adres_gemeente"),
   opmerking: text("opmerking"),
+  /* Stap 7: praktische noodgegevens, enkel voor een vestiging (vrije tekst). */
+  noodVerzamelplaats: text("nood_verzamelplaats"),
+  noodEhbo: text("nood_ehbo"),
+  noodNummers: text("nood_nummers"),
   aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
   aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
@@ -479,6 +492,68 @@ export const roltoewijzing = pgTable("roltoewijzing", {
   foreignKey({ name: "roltoewijzing_eenheid_fk", columns: [t.eenheidId, t.bedrijfId], foreignColumns: [organisatieEenheid.id, organisatieEenheid.bedrijfId] }).onDelete("restrict"),
   index("roltoewijzing_persoon_idx").on(t.bedrijfId, t.persoonId),
   index("roltoewijzing_rol_idx").on(t.bedrijfId, t.rol),
+]);
+
+/* ---------- Stap 7: bedrijfsprofiel deel II ---------- */
+
+/**
+ * Externe organisatie waarmee het bedrijf samenwerkt voor preventie (bv.
+ * externe dienst voor preventie en bescherming, verzekeraar arbeidsongevallen).
+ * Een wissel van dienst = einddatum op de oude, nieuwe organisatie erbij; de
+ * historiek blijft. Nooit verwijderen.
+ */
+export const externeOrganisatie = pgTable("externe_organisatie", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** Code uit EXTERNE_SOORTEN (src/kern/profiel-regels.ts). */
+  soort: text("soort").notNull(),
+  naam: text("naam").notNull(),
+  ondernemingsnummer: text("ondernemingsnummer"),
+  adresStraat: text("adres_straat"),
+  adresPostcode: text("adres_postcode"),
+  adresGemeente: text("adres_gemeente"),
+  telefoon: text("telefoon"),
+  email: text("email"),
+  website: text("website"),
+  /** Aansluitings-, klant- of polisnummer. */
+  klantnummer: text("klantnummer"),
+  opmerking: text("opmerking"),
+  van: date("van").notNull(),
+  tot: date("tot"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  unique("externe_organisatie_id_bedrijf").on(t.id, t.bedrijfId),
+  index("externe_organisatie_bedrijf_idx").on(t.bedrijfId, t.soort),
+]);
+
+/**
+ * Contactpersoon bij een externe organisatie (bv. preventieadviseur of
+ * arbeidsarts van de externe dienst). Geen persoon van het bedrijf: komt niet
+ * in het organigram. Enkel werkcontactgegevens.
+ */
+export const externeContact = pgTable("externe_contact", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  organisatieId: uuid("organisatie_id").notNull(),
+  naam: text("naam").notNull(),
+  /** Code uit EXTERNE_ROLLEN. */
+  rol: text("rol").notNull(),
+  /** Verduidelijking (bv. specialisatie); verplicht bij "andere". */
+  omschrijving: text("omschrijving"),
+  telefoon: text("telefoon"),
+  email: text("email"),
+  van: date("van").notNull(),
+  tot: date("tot"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  foreignKey({ name: "externe_contact_organisatie_fk", columns: [t.organisatieId, t.bedrijfId], foreignColumns: [externeOrganisatie.id, externeOrganisatie.bedrijfId] }).onDelete("restrict"),
+  index("externe_contact_organisatie_idx").on(t.bedrijfId, t.organisatieId),
 ]);
 
 /* ---------- Stap 6: documenten en bibliotheek (basis) ---------- */
@@ -557,6 +632,12 @@ export const documentVersie = pgTable("document_versie", {
    */
   versielabel: text("versielabel"),
   titelVastgesteld: text("titel_vastgesteld"),
+  /**
+   * Stap 7: ondertekening (bv. van de beleidsverklaring). Optioneel, enkel in
+   * te vullen zolang de versie een concept is; daarna onveranderlijk.
+   */
+  ondertekendDoorId: uuid("ondertekend_door_id"),
+  ondertekendOp: date("ondertekend_op"),
   aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
   aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
   definitiefOp: timestamp("definitief_op", { withTimezone: true }),
@@ -566,6 +647,7 @@ export const documentVersie = pgTable("document_versie", {
 }, (t) => [
   foreignKey({ name: "document_versie_document_fk", columns: [t.documentId, t.bedrijfId], foreignColumns: [document.id, document.bedrijfId] }).onDelete("restrict"),
   foreignKey({ name: "document_versie_bestand_fk", columns: [t.bestandId, t.bedrijfId], foreignColumns: [bestand.id, bestand.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "document_versie_ondertekend_fk", columns: [t.ondertekendDoorId, t.bedrijfId], foreignColumns: [persoon.id, persoon.bedrijfId] }).onDelete("restrict"),
   unique("document_versie_nummer").on(t.documentId, t.versienummer),
   uniqueIndex("document_versie_een_concept").on(t.documentId).where(sql`${t.status} = 'concept'`),
   index("document_versie_document_idx").on(t.bedrijfId, t.documentId),

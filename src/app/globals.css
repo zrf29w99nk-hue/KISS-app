@@ -97,3 +97,15 @@ details.verwijderen summary { cursor: pointer; color: #8a1c1f; }
 .tabbladen a[aria-current="page"] { border-bottom: 3px solid var(--blauw); font-weight: 600; }
 .vingerafdruk { font-family: monospace; font-size: .75rem; color: #5b6570; }
 .status-vervangen { background: #e1e6eb; color: #4a5560; }
+
+/* Stap 7: organigram, logo en huisstijl */
+.organigram { list-style: none; margin: .25rem 0 .25rem .6rem; padding-left: 1rem; border-left: 2px solid var(--rand); }
+.organigram li { margin: .45rem 0; }
+.organigram-top { border-left: 0; margin-left: 0; padding-left: 0; }
+.bedrijfslogo { max-height: 28px; max-width: 120px; vertical-align: middle; background: #fff; border-radius: 4px; padding: 2px; margin-right: .4rem; }
+.logo-voorbeeld { max-height: 120px; max-width: 320px; border: 1px solid var(--rand); border-radius: 6px; padding: .5rem; background: #fff; }
+.kleurstaal { display: inline-block; width: 1.2rem; height: 1.2rem; border-radius: 4px; border: 1px solid var(--rand); vertical-align: middle; margin-right: .4rem; }
+@media print {
+  .kop, .nav, .voet, .profieltabs, details, .uitleg { display: none !important; }
+  .inhoud { padding: 0; max-width: none; }
+}

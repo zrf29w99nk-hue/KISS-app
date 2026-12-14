@@ -209,6 +209,16 @@ async function zichtbaarViaDocument(tx: Tx, ctx: BedrijfsContext, bestandId: str
   return !!r?.ok;
 }
 
+/**
+ * Stap 7: het huidige logo van het bedrijf is zichtbaar voor iedereen met
+ * toegang tot het bedrijf (het staat in de kopbalk). Een vroeger logo niet.
+ */
+async function isHuidigLogo(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
+  const [r] = await tx.execute<{ ok: boolean }>(sql`select exists (
+      select 1 from bedrijf where id = ${ctx.bedrijf.id}::uuid and logo_bestand_id = ${bestandId}::uuid) as ok`);
+  return !!r?.ok;
+}
+
 /** Bestanden die de gebruiker mag zien, nieuwste eerst, met het aantal actieve gebruiken. */
 export async function lijstBestanden(ctx: BedrijfsContext, opties: { metVerwijderd?: boolean } = {}) {
   vereisRecht(ctx, "bestanden.opladen");
@@ -242,7 +252,8 @@ export async function bestandVoorDownload(ctx: BedrijfsContext, id: string) {
   const b = await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const [r] = await tx.select().from(bestand).where(and(eq(bestand.id, id), eq(bestand.bedrijfId, ctx.bedrijf.id)));
     if (!r || r.fysiekVerwijderdOp) return null;
-    if (!magOpenen(ctx, r) && !(await zichtbaarViaLogboek(tx, ctx, r.id)) && !(await zichtbaarViaDocument(tx, ctx, r.id))) return null;
+    if (!magOpenen(ctx, r) && !(await isHuidigLogo(tx, ctx, r.id))
+      && !(await zichtbaarViaLogboek(tx, ctx, r.id)) && !(await zichtbaarViaDocument(tx, ctx, r.id))) return null;
     return r;
   });
   if (!b) return null;

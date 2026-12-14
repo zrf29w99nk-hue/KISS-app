@@ -34,7 +34,7 @@ Wat de niveaus betekenen:
 
 Zonder eigen instelling geldt het standaardniveau **Bekijken**. Een admin heeft altijd alles, los van eventuele eigen instellingen. Er blijft altijd minstens één admin per bedrijf.
 
-**Interpretatie (TE BEVESTIGEN):** de auteur van een logboekitem kan het eigen item nog altijd als vertrouwelijk markeren (zoals voordien). Antwoord 5 lazen we als: een gewone gebruiker krijgt geen recht om vertrouwelijke items van anderen te zien.
+**BEVESTIGD door Rob (2026-12-14):** de auteur van een logboekitem kan het eigen item nog altijd als vertrouwelijk markeren (zoals voordien). Een gewone gebruiker krijgt geen recht om vertrouwelijke items van anderen te zien.
 
 ## 3. Omzetting van bestaande toegangen (migratie 0017)
 

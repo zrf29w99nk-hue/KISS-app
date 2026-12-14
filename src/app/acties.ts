@@ -26,6 +26,10 @@ import {
 import {
   laatVervallen, maakDocument, maakVersieDefinitief, neemOpnieuwInGebruik, schrapConcept, voegVersieToe, wijzigDocument,
 } from "@/kern/documenten";
+import {
+  beeindigExternContact, beeindigExterneOrganisatie, bewaarLogo, maakExternContact, maakExterneOrganisatie, nieuweBeleidsverklaring,
+  verwijderLogo, wijzigExternContact, wijzigExterneOrganisatie, wijzigHuisstijlKleur, wijzigNoodgegevens,
+} from "@/kern/profiel-deel2";
 import { hernoemSoort, verplaatsSoort, voegSoortToe, zetSoortActief } from "@/kern/document-soorten";
 import {
   archiveer, herstel, maakVerwijderingOngedaan, verwijderLogboekitem, wijzigArchieftermijn, wijzigStatus,
@@ -461,6 +465,76 @@ export async function beeindigRolActie(_: ActieStaat | null, fd: FormData): Prom
   return profielHandeling(fd, (ctx) => beeindigRol(ctx, tekst(fd, "toewijzingId"), tekst(fd, "tot")), "Rol beëindigd. Ze blijft in de historiek.");
 }
 
+/* ---------- Bedrijfsprofiel deel II (stap 7) ---------- */
+
+export async function bewaarHuisstijlKleurActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigHuisstijlKleur(ctx, tekst(fd, "geenKleur") === "ja" ? null : tekst(fd, "kleur")), "Huisstijlkleur bewaard.");
+}
+
+export async function bewaarLogoActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, async (ctx) => bewaarLogo(ctx, await documentBestand(fd)), "Logo bewaard.", true);
+}
+
+export async function verwijderLogoActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => verwijderLogo(ctx), "Logo weggehaald. Het bestand blijft bewaard.", true);
+}
+
+export async function bewaarNoodgegevensActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigNoodgegevens(ctx, tekst(fd, "eenheidId") || null, {
+    verzamelplaats: tekst(fd, "verzamelplaats"), ehbo: tekst(fd, "ehbo"), nummers: tekst(fd, "nummers"),
+  }), "Noodgegevens bewaard.");
+}
+
+const organisatieUit = (fd: FormData) => ({
+  soort: tekst(fd, "soort"), naam: tekst(fd, "naam"), ondernemingsnummer: tekst(fd, "ondernemingsnummer"),
+  adresStraat: tekst(fd, "adresStraat"), adresPostcode: tekst(fd, "adresPostcode"), adresGemeente: tekst(fd, "adresGemeente"),
+  telefoon: tekst(fd, "telefoon"), email: tekst(fd, "email"), website: tekst(fd, "website"),
+  klantnummer: tekst(fd, "klantnummer"), opmerking: tekst(fd, "opmerking"), van: tekst(fd, "van"),
+});
+
+export async function maakExterneOrganisatieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => maakExterneOrganisatie(ctx, organisatieUit(fd)), "Externe organisatie toegevoegd.");
+}
+
+export async function wijzigExterneOrganisatieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigExterneOrganisatie(ctx, tekst(fd, "organisatieId"), organisatieUit(fd)), "Bewaard.");
+}
+
+export async function beeindigExterneOrganisatieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => beeindigExterneOrganisatie(ctx, tekst(fd, "organisatieId"), tekst(fd, "tot")),
+    "Samenwerking beëindigd, samen met de lopende contactpersonen. Alles blijft in de historiek.");
+}
+
+const contactUit = (fd: FormData) => ({
+  naam: tekst(fd, "naam"), rol: tekst(fd, "rol"), omschrijving: tekst(fd, "omschrijving"),
+  telefoon: tekst(fd, "telefoon"), email: tekst(fd, "email"), van: tekst(fd, "van"),
+});
+
+export async function maakExternContactActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => maakExternContact(ctx, { organisatieId: tekst(fd, "organisatieId"), ...contactUit(fd) }), "Contactpersoon toegevoegd.");
+}
+
+export async function wijzigExternContactActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigExternContact(ctx, tekst(fd, "contactId"), contactUit(fd)), "Bewaard.");
+}
+
+export async function beeindigExternContactActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => beeindigExternContact(ctx, tekst(fd, "contactId"), tekst(fd, "tot")), "Contactpersoon beëindigd. Blijft in de historiek.");
+}
+
+export async function nieuweBeleidsverklaringActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const definitief = tekst(fd, "definitief") === "ja";
+  try {
+    const ctx = await contextVoorActie(fd);
+    await nieuweBeleidsverklaring(ctx, await documentBestand(fd), {
+      definitief, wijziging: tekst(fd, "wijziging"), versielabel: tekst(fd, "versielabel"), ...ondertekeningUit(fd),
+    });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/bibliotheek", "layout");
+  revalidatePath("/bedrijfsprofiel", "layout");
+  return { ok: definitief ? "Beleidsverklaring bewaard en definitief gemaakt." : "Beleidsverklaring bewaard als concept. Maak ze definitief in de bibliotheek." };
+}
+
 /* ---------- Documenten en bibliotheek (stap 6) ---------- */
 
 async function documentBestand(fd: FormData): Promise<NieuwBestand | null> {
@@ -473,6 +547,9 @@ const documentUit = (fd: FormData) => ({
   titel: tekst(fd, "titel"), omschrijving: tekst(fd, "omschrijving"), soort: tekst(fd, "soort"),
   hoofdstuk: tekst(fd, "hoofdstuk"), vertrouwelijk: tekst(fd, "vertrouwelijk") === "ja", herzienTegen: tekst(fd, "herzienTegen"),
 });
+
+/** Stap 7: optionele ondertekening (leeg = niet ingevuld). */
+const ondertekeningUit = (fd: FormData) => ({ ondertekendDoorId: tekst(fd, "ondertekendDoorId"), ondertekendOp: tekst(fd, "ondertekendOp") });
 
 /** Documenten verschijnen in de bibliotheek én in het hoofdstuk dat ze toont: beide verversen. */
 function ververs(id?: string) {
@@ -505,12 +582,14 @@ async function documentHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<ty
 
 export async function nieuweVersieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   const definitief = tekst(fd, "definitief") === "ja";
-  return documentHandeling(fd, async (ctx, id) => voegVersieToe(ctx, id, await documentBestand(fd), { definitief, wijziging: tekst(fd, "wijziging"), versielabel: tekst(fd, "versielabel") }),
+  return documentHandeling(fd, async (ctx, id) => voegVersieToe(ctx, id, await documentBestand(fd), {
+    definitief, wijziging: tekst(fd, "wijziging"), versielabel: tekst(fd, "versielabel"), ...ondertekeningUit(fd),
+  }),
     definitief ? "Nieuwe versie toegevoegd en definitief gemaakt." : "Nieuwe conceptversie toegevoegd.");
 }
 
 export async function versieDefinitiefActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
-  return documentHandeling(fd, (ctx) => maakVersieDefinitief(ctx, tekst(fd, "versieId")),
+  return documentHandeling(fd, (ctx) => maakVersieDefinitief(ctx, tekst(fd, "versieId"), ondertekeningUit(fd)),
     "Versie definitief gemaakt. Ze is nu de geldende versie en kan niet meer wijzigen.");
 }
 
