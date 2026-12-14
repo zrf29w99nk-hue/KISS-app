@@ -108,3 +108,24 @@ export function BibliotheekTabs({ actief }: { actief: "documenten" | "sjablonen"
     </nav>
   );
 }
+
+/**
+ * Stap 7: optionele ondertekening van een versie (bv. de beleidsverklaring).
+ * Ligt vast zodra de versie definitief is.
+ */
+export function OndertekeningVelden({ personen, compact }: { personen: { id: string; naam: string }[]; compact?: boolean }) {
+  return (
+    <>
+      <label>Ondertekend door (optioneel)
+        <select name="ondertekendDoorId" defaultValue="">
+          <option value="">Niet ingevuld</option>
+          {personen.map((p) => <option key={p.id} value={p.id}>{p.naam}</option>)}
+        </select>
+        {!compact && <span className="uitleg">Een persoon uit het bedrijfsprofiel, bv. de zaakvoerder.</span>}
+      </label>
+      <label>Datum van ondertekening (optioneel)
+        <input type="date" name="ondertekendOp" max={vandaag()} />
+      </label>
+    </>
+  );
+}

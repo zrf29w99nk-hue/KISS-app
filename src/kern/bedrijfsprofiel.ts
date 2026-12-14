@@ -24,7 +24,7 @@ import { GeenToegang, KisFout, vereisRecht, type BedrijfsContext } from "./toega
 import {
   controleerDatum, EENHEID_SOORTEN, isActieveToewijzing, normaliseerNace, normaliseerOndernemingsnummer,
   optioneleEmail, optioneleTekst, optioneleWebsite, PERSOON_ROLLEN, vandaag, verplichteTekst, vindPersoonRol,
-  type EenheidSoort,
+  isToekenbareRol, type EenheidSoort,
 } from "./profiel-regels";
 import { heeftRecht } from "./rechten";
 
@@ -34,19 +34,20 @@ export function magProfielWijzigen(ctx: BedrijfsContext): boolean {
   return heeftRecht(ctx, "bedrijfsprofiel.wijzigen");
 }
 
-function vereisLezen(ctx: BedrijfsContext) { vereisRecht(ctx, "bedrijfsprofiel.lezen"); }
-function vereisWijzigen(ctx: BedrijfsContext) {
+export function vereisLezen(ctx: BedrijfsContext) { vereisRecht(ctx, "bedrijfsprofiel.lezen"); }
+export function vereisWijzigen(ctx: BedrijfsContext) {
   if (!magProfielWijzigen(ctx)) throw new GeenToegang("Je mag het bedrijfsprofiel niet wijzigen.");
 }
 
 /** Zet databankmeldingen om naar een begrijpelijke boodschap. */
-function vertaal(e: unknown): never {
+export function vertaal(e: unknown): never {
   const t = `${(e as Error)?.message ?? ""} ${((e as { cause?: Error })?.cause?.message) ?? ""}`;
   const regels: [string, string][] = [
     ["KIS_EENHEID_KRING", "Een afdeling kan niet onder zichzelf of onder een eigen onderafdeling hangen."],
     ["KIS_EENHEID_OPGEHEVEN", "Deze vestiging of afdeling (of de bovenliggende) is opgeheven."],
     ["KIS_PERSOON_ACCOUNT", "Dit account heeft geen toegang tot dit bedrijf."],
     ["KIS_PERSOON_ROLLEN", "Deze persoon heeft nog lopende rollen. Beëindig die eerst."],
+    ["KIS_ROL_VERVALLEN", "Deze rol is opgesplitst. Kies brandbestrijding, evacuatie of coördinator noodplan."],
     ["KIS_PERSOON_INACTIEF", "Deze persoon is niet meer actief."],
     ["KIS_LEIDINGGEVENDE_INACTIEF", "De gekozen leidinggevende is niet meer actief."],
     ["KIS_RAPPORTERING_KRING", "Iemand kan niet (onrechtstreeks) aan zichzelf rapporteren."],
@@ -64,7 +65,7 @@ function vertaal(e: unknown): never {
   throw e;
 }
 
-function binnen<T>(ctx: BedrijfsContext, werk: (tx: Tx) => Promise<T>): Promise<T> {
+export function binnen<T>(ctx: BedrijfsContext, werk: (tx: Tx) => Promise<T>): Promise<T> {
   return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, werk).catch(vertaal);
 }
 
@@ -299,6 +300,7 @@ export async function kenRolToe(ctx: BedrijfsContext, invoer: RolInvoer): Promis
   vereisWijzigen(ctx);
   if (!UUID.test(invoer.persoonId)) throw new KisFout("Onbekende persoon.");
   if (!vindPersoonRol(invoer.rol)) throw new KisFout("Kies een rol.");
+  if (!isToekenbareRol(invoer.rol)) throw new KisFout("Deze rol is opgesplitst. Kies brandbestrijding, evacuatie of coördinator noodplan.");
   const omschrijving = optioneleTekst(invoer.omschrijving, "Omschrijving");
   if (invoer.rol === "andere" && !omschrijving) throw new KisFout("Omschrijf de rol.");
   const eenheidId = (invoer.eenheidId ?? "").trim() || null;

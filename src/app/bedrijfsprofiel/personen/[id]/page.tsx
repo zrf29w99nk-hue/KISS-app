@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { eenheidPad, haalPersoon, koppelbareAccounts, leesProfiel, magProfielWijzigen } from "@/kern/bedrijfsprofiel";
-import { EENHEID_NAMEN, isActieveToewijzing, PERSOON_ROLLEN, ROL_GROEPEN, rolNaam, vandaag, type EenheidSoort } from "@/kern/profiel-regels";
+import { EENHEID_NAMEN, isActieveToewijzing, ROL_GROEPEN, rolNaam, TOEKENBARE_ROLLEN, vandaag, type EenheidSoort } from "@/kern/profiel-regels";
 import { beeindigRolActie, kenRolToeActie, wijzigPersoonActie, zetPersoonActiefActie } from "@/app/acties";
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
@@ -84,7 +84,7 @@ export default async function PersoonDetail({ params }: { params: Promise<{ id: 
                 <option value="" disabled>Kies een rol</option>
                 {ROL_GROEPEN.map((g) => (
                   <optgroup key={g.code} label={g.naam}>
-                    {PERSOON_ROLLEN.filter((r) => r.groep === g.code).map((r) => <option key={r.code} value={r.code}>{r.naam}</option>)}
+                    {TOEKENBARE_ROLLEN.filter((r) => r.groep === g.code).map((r) => <option key={r.code} value={r.code}>{r.naam}</option>)}
                   </optgroup>
                 ))}
               </select>

@@ -30,6 +30,7 @@ import {
   controleerDocument, controleerVersielabel, controleerVervalReden, controleerWijziging, documentNummer, documentStatus,
   SOORT_SJABLOON, type DocumentInvoer, type DocumentStatus,
 } from "./document-regels";
+import { controleerDatum, vandaag } from "./profiel-regels";
 
 /** Soort eigenaar in bestand_gebruik. */
 export const EIGENAAR_VERSIE = "document_versie";
@@ -54,6 +55,8 @@ function vertaalDocumentfout(e: unknown): never {
   if (t.includes("KIS_DOCUMENT_CONCEPT")) throw new KisFout("Er is nog een conceptversie. Maak die definitief of schrap ze eerst.");
   if (t.includes("KIS_VERSIE_VASTGESTELD")) throw new KisFout("Een definitieve of geschrapte versie kan niet meer gewijzigd worden. Laad een nieuwe versie op.");
   if (t.includes("KIS_SOORT_ONGELDIG")) throw new KisFout("Deze soort bestaat niet (meer) of is uitgeschakeld. Kies een andere soort.");
+  if (t.includes("document_versie_ondertekend_fk")) throw new KisFout("De gekozen persoon hoort niet bij dit bedrijf.");
+  if (t.includes("KIS_ONDERTEKEND_TOEKOMST")) throw new KisFout("De datum van ondertekening ligt in de toekomst.");
   if (t.includes("document_versie_een_concept")) throw new KisFout("Er is al een conceptversie. Maak die eerst definitief of schrap ze.");
   return vertaalDatabankfout(e);
 }
@@ -91,6 +94,18 @@ export interface VersieOpties {
   wijziging?: string | null;
   /** Eigen versielabel van de klant (optioneel), bv. "2.1" of "rev. B". */
   versielabel?: string | null;
+  /** Stap 7: ondertekend door (persoon van het bedrijf) en datum, optioneel. */
+  ondertekendDoorId?: string | null;
+  ondertekendOp?: string | null;
+}
+
+/** Controleert de (optionele) ondertekening. Een datum in de toekomst weigert ook de databank. */
+export function controleerOndertekening(o: { ondertekendDoorId?: string | null; ondertekendOp?: string | null }) {
+  const door = (o.ondertekendDoorId ?? "").trim() || null;
+  if (door && !UUID.test(door)) throw new KisFout("Kies een geldige persoon voor de ondertekening.");
+  const op = controleerDatum(o.ondertekendOp, "Datum van ondertekening");
+  if (op && op > vandaag()) throw new KisFout("De datum van ondertekening ligt in de toekomst.");
+  return { ondertekendDoorId: door, ondertekendOp: op };
 }
 
 function vereisBestand(b: NieuwBestand | null | undefined): NieuwBestand {
@@ -104,6 +119,7 @@ async function nieuweVersieInTx(
   const [v] = await tx.insert(documentVersie).values({
     bedrijfId: ctx.bedrijf.id, documentId, bestandId, wijziging: controleerWijziging(opties.wijziging),
     versielabel: controleerVersielabel(opties.versielabel),
+    ...controleerOndertekening(opties),
     // versienummer zet de databank zelf (trigger); deze waarde wordt overschreven.
     versienummer: 0, aangemaaktDoor: ctx.gebruiker.id,
   }).returning({ id: documentVersie.id, versienummer: documentVersie.versienummer });
@@ -127,6 +143,7 @@ export async function maakDocument(
   vereisVertrouwelijkRecht(ctx, g.vertrouwelijk);
   controleerWijziging(opties.wijziging);
   controleerVersielabel(opties.versielabel);
+  controleerOndertekening(opties);
   const b = vereisBestand(inhoud);
   return metNieuweBestanden(ctx, [b], async (tx, [bestandId]) => {
     const [d] = await tx.insert(document).values({
@@ -147,6 +164,7 @@ export async function voegVersieToe(
   if (!UUID.test(documentId)) throw new KisFout("Onbekend document.");
   controleerWijziging(opties.wijziging);
   controleerVersielabel(opties.versielabel);
+  controleerOndertekening(opties);
   const b = vereisBestand(inhoud);
   return metNieuweBestanden(ctx, [b], async (tx, [bestandId]) => {
     const d = await leesDocument(tx, ctx, documentId, true);
@@ -158,15 +176,24 @@ export async function voegVersieToe(
   }).catch(vertaalDocumentfout);
 }
 
-async function wijzigConcept(ctx: BedrijfsContext, versieId: string, status: "definitief" | "geschrapt") {
+type Ondertekening = { ondertekendDoorId?: string | null; ondertekendOp?: string | null };
+
+async function wijzigConcept(ctx: BedrijfsContext, versieId: string, status: "definitief" | "geschrapt", ondertekening?: Ondertekening) {
   vereisRecht(ctx, "bibliotheek.beheren");
   if (!UUID.test(versieId)) throw new KisFout("Onbekende versie.");
+  const o = ondertekening ? controleerOndertekening(ondertekening) : null;
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const [v] = await tx.select().from(documentVersie)
       .where(and(eq(documentVersie.id, versieId), eq(documentVersie.bedrijfId, ctx.bedrijf.id))).for("update");
     if (!v) throw new KisFout("Onbekende versie.");
     if (v.status !== "concept") throw new KisFout("Enkel een concept kan definitief gemaakt of geschrapt worden.");
     const nu = new Date();
+    // Ondertekening meegegeven bij het definitief maken: eerst invullen (enkel lege velden aanvullen of overschrijven met een waarde).
+    if (o && (o.ondertekendDoorId || o.ondertekendOp)) {
+      await tx.update(documentVersie).set({
+        ondertekendDoorId: o.ondertekendDoorId ?? v.ondertekendDoorId, ondertekendOp: o.ondertekendOp ?? v.ondertekendOp,
+      }).where(eq(documentVersie.id, versieId));
+    }
     // Tijdstip en vastgestelde titel zet de databank zelf (trigger).
     await tx.update(documentVersie).set(status === "definitief"
       ? { status, definitiefOp: nu, definitiefDoor: ctx.gebruiker.id, titelVastgesteld: "" }
@@ -177,8 +204,8 @@ async function wijzigConcept(ctx: BedrijfsContext, versieId: string, status: "de
 }
 
 /** Concept wordt de nieuwe geldende versie. Vanaf nu onveranderlijk. */
-export function maakVersieDefinitief(ctx: BedrijfsContext, versieId: string) {
-  return wijzigConcept(ctx, versieId, "definitief");
+export function maakVersieDefinitief(ctx: BedrijfsContext, versieId: string, ondertekening?: Ondertekening) {
+  return wijzigConcept(ctx, versieId, "definitief", ondertekening);
 }
 
 /** Concept wordt geschrapt (blijft in de historiek voor beheerders; het bestand wordt niet meer vastgehouden). */
@@ -308,6 +335,9 @@ export async function haalDocument(ctx: BedrijfsContext, id: string) {
       id: documentVersie.id, versienummer: documentVersie.versienummer, status: documentVersie.status,
       wijziging: documentVersie.wijziging, versielabel: documentVersie.versielabel, titelVastgesteld: documentVersie.titelVastgesteld,
       aangemaaktOp: documentVersie.aangemaaktOp, auteur: user.name,
+      ondertekendDoorId: documentVersie.ondertekendDoorId, ondertekendOp: documentVersie.ondertekendOp,
+      ondertekendDoorNaam: sql<string | null>`(select p.voornaam || ' ' || p.achternaam from persoon p
+        where p.id = "document_versie"."ondertekend_door_id" and p.bedrijf_id = "document_versie"."bedrijf_id")`,
       definitiefOp: documentVersie.definitiefOp, definitiefDoor: documentVersie.definitiefDoor,
       geschraptOp: documentVersie.geschraptOp, geschraptDoor: documentVersie.geschraptDoor,
       bestandId: bestand.id, bestandNaam: bestand.naam, mimeType: bestand.mimeType, grootte: bestand.grootte, sha256: bestand.sha256,

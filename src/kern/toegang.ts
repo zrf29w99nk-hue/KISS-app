@@ -28,7 +28,7 @@ export interface Gebruiker {
 
 export interface BedrijfsContext {
   gebruiker: Gebruiker;
-  bedrijf: { id: string; naam: string };
+  bedrijf: { id: string; naam: string; /** Huidig logo (stap 7), voor de kopbalk. */ logoBestandId?: string | null };
   rol: Rol;
   /** Eigen moduleniveaus van de gebruiker (zonder rij: standaardniveau). Leeg voor een admin. */
   niveaus: Readonly<Record<string, Niveau>>;
@@ -76,7 +76,7 @@ function geldigEmail(email: string): string {
 /** Bedrijven waartoe de gebruiker actieve toegang heeft. */
 export async function mijnBedrijven(gebruikerId: string) {
   return metGebruiker(gebruikerId, (tx) =>
-    tx.select({ id: bedrijf.id, naam: bedrijf.naam, rol: toegang.rol })
+    tx.select({ id: bedrijf.id, naam: bedrijf.naam, logoBestandId: bedrijf.logoBestandId, rol: toegang.rol })
       .from(toegang)
       .innerJoin(bedrijf, eq(bedrijf.id, toegang.bedrijfId))
       .where(and(eq(toegang.gebruikerId, gebruikerId), isNull(toegang.ingetrokkenOp)))
@@ -91,7 +91,7 @@ export async function mijnBedrijven(gebruikerId: string) {
 export async function laadBedrijfsContext(gebruiker: Gebruiker, bedrijfId: string): Promise<BedrijfsContext | null> {
   if (!/^[0-9a-f-]{36}$/i.test(bedrijfId)) return null;
   const rij = await metBedrijf(gebruiker.id, bedrijfId, async (tx) => {
-    const [r] = await tx.select({ id: bedrijf.id, naam: bedrijf.naam, rol: toegang.rol })
+    const [r] = await tx.select({ id: bedrijf.id, naam: bedrijf.naam, logoBestandId: bedrijf.logoBestandId, rol: toegang.rol })
       .from(toegang)
       .innerJoin(bedrijf, eq(bedrijf.id, toegang.bedrijfId))
       .where(and(eq(toegang.bedrijfId, bedrijfId), eq(toegang.gebruikerId, gebruiker.id), isNull(toegang.ingetrokkenOp)));
@@ -105,7 +105,7 @@ export async function laadBedrijfsContext(gebruiker: Gebruiker, bedrijfId: strin
         .where(and(eq(toegangModule.bedrijfId, bedrijfId), eq(toegangModule.gebruikerId, gebruiker.id))));
     for (const r of rijen) if (isNiveau(r.niveau)) niveaus[r.slug] = r.niveau;
   }
-  return { gebruiker, bedrijf: { id: rij.id, naam: rij.naam }, rol: rij.rol, niveaus, rechten: berekenRechten(rij.rol, niveaus) };
+  return { gebruiker, bedrijf: { id: rij.id, naam: rij.naam, logoBestandId: rij.logoBestandId }, rol: rij.rol, niveaus, rechten: berekenRechten(rij.rol, niveaus) };
 }
 
 /* ------------------------------------------------------------------ */

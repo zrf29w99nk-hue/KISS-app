@@ -10,16 +10,26 @@ import { adres, ProfielTabs } from "@/components/Profiel";
 import { DocumentenTabel } from "@/components/Documenten";
 import { documentenVanHoofdstuk, magBibliotheekBeheren } from "@/kern/documenten";
 import { soortenVan } from "@/kern/document-soorten";
+import { leesBeleidsverklaring, ondertekenaars } from "@/kern/profiel-deel2";
+import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
+import { versieNaam } from "@/kern/document-regels";
+import { nieuweBeleidsverklaringActie } from "@/app/acties";
+import { OndertekeningVelden, VersieVelden } from "@/components/Documenten";
+import { datumNl } from "@/components/Profiel";
 
 /** Bedrijfsprofiel deel I: overzicht, identiteit, NACE-codes en "wie doet wat". */
 export default async function Bedrijfsprofiel() {
   const ctx = await actiefBedrijf();
   if (!heeftRecht(ctx, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
   const toonDocumenten = heeftRecht(ctx, "bibliotheek.lezen");
-  const [p, basisdocumenten, soorten] = await Promise.all([
+  const bvBeheer = toonDocumenten && magBibliotheekBeheren(ctx);
+  const [p, basisdocumenten, soorten, bv, personenKeuze] = await Promise.all([
     leesProfiel(ctx), toonDocumenten ? documentenVanHoofdstuk(ctx, "bedrijfsprofiel") : Promise.resolve([]),
     toonDocumenten ? soortenVan(ctx) : Promise.resolve([]),
+    leesBeleidsverklaring(ctx), bvBeheer ? ondertekenaars(ctx) : Promise.resolve([]),
   ]);
+  const bvGeldend = bv?.versies.find((v) => v.status === "definitief" && v.versienummer === bv.geldendeVersie);
+  const bvConcept = bv?.versies.find((v) => v.status === "concept");
   const beheer = magProfielWijzigen(ctx);
   const b = p.bedrijf;
   const id = ctx.bedrijf.id;
@@ -36,6 +46,35 @@ export default async function Bedrijfsprofiel() {
         De centrale bron voor de gegevens van {b.naam}. Andere hoofdstukken tonen deze gegevens, ze kopiëren ze niet.
         {beheer ? " Jij kan het profiel wijzigen." : " Je kan het profiel bekijken, niet wijzigen."}
       </p>
+
+      {toonDocumenten && (
+        <section className="vak" style={{ marginBottom: "1rem" }}>
+          <h2>Beleidsverklaring</h2>
+          {bvGeldend ? (
+            <p>
+              <a href={`/bestanden/${bvGeldend.bestandId}?weergave=tonen`} target="_blank" rel="noopener">Geldende beleidsverklaring</a>
+              {" "}<span className="uitleg">({versieNaam(bvGeldend)}{bvGeldend.ondertekendDoorNaam && <>, ondertekend door {bvGeldend.ondertekendDoorNaam}</>}
+                {bvGeldend.ondertekendOp && <> op {datumNl(bvGeldend.ondertekendOp)}</>})</span>
+              {" · "}<Link href={`/bibliotheek/${bv!.id}`}>{bv!.magBeheren ? "Alle versies" : "Details"}</Link>
+            </p>
+          ) : <p className="uitleg">{bv ? "Er is nog geen definitieve versie." : "Nog geen beleidsverklaring."}{bv && bv.magBeheren && <> <Link href={`/bibliotheek/${bv.id}`}>Naar het concept</Link></>}</p>}
+          <p className="uitleg">Dit is een document uit de bibliotheek met versies: een nieuwe versie vervangt de vorige, die raadpleegbaar blijft.
+            KIS beoordeelt de inhoud niet.</p>
+          {bvBeheer && bvConcept && bvGeldend && (
+            <p className="melding">Er staat een nieuw concept klaar ({versieNaam(bvConcept)}). <Link href={`/bibliotheek/${bv!.id}`}>Maak het definitief of schrap het</Link>.</p>
+          )}
+          {bvBeheer && !bvConcept && (
+            <details>
+              <summary>{bv ? "Nieuwe versie van de beleidsverklaring" : "Beleidsverklaring opladen"}</summary>
+              <ActieFormulier actie={nieuweBeleidsverklaringActie} knop="Bewaren">
+                <input type="hidden" name="bedrijfId" value={id} />
+                <VersieVelden extensies={TOEGELATEN_EXTENSIES} maxMb={MAX_GROOTTE / 1024 / 1024} eerste={!bv} />
+                <OndertekeningVelden personen={personenKeuze} />
+              </ActieFormulier>
+            </details>
+          )}
+        </section>
+      )}
 
       <h2>Bedrijfsgegevens</h2>
       <dl className="kenmerken">
@@ -174,7 +213,9 @@ export default async function Bedrijfsprofiel() {
       )}
       <p>
         <Link href="/bedrijfsprofiel/personen">Alle personen ({actievePersonen.length})</Link>
-        <span className="uitleg"> · Preventieorganisatie, externe dienst, noodorganisatie, organigram, logo en beleidsverklaring volgen in deel II.</span>
+        {" · "}<Link href="/bedrijfsprofiel/organigram">Organigram</Link>
+        {" · "}<Link href="/bedrijfsprofiel/preventie">Preventieorganisatie</Link>
+        {" · "}<Link href="/bedrijfsprofiel/nood">Noodorganisatie</Link>
       </p>
     </>
   );

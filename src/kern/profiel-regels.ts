@@ -105,8 +105,13 @@ export const EENHEID_NAMEN: Record<EenheidSoort, string> = { vestiging: "Vestigi
  * opleiding, legt KIS niet vast (TE VALIDEREN door de preventieadviseur).
  *
  * Groepen: de plaats waar de rol in het profiel verschijnt. De schermen voor
- * de preventieorganisatie en de noodorganisatie volgen in stap 7 en tonen
- * dezelfde toewijzingen (geen nieuwe invoer).
+ * de preventieorganisatie en de noodorganisatie (stap 7) tonen dezelfde
+ * toewijzingen (geen nieuwe invoer).
+ *
+ * Stap 7 (BESLIST door Rob, 2026-12-14): "eerste interventieploeg" is
+ * opgesplitst in brandbestrijding, evacuatie en coördinator noodplan. De oude
+ * rol blijft zichtbaar bij bestaande toewijzingen ("vervallen"), maar kan niet
+ * meer nieuw toegekend worden (ook de databank weigert dat).
  */
 export const ROL_GROEPEN = [
   { code: "leiding", naam: "Leiding en management" },
@@ -125,15 +130,27 @@ export const PERSOON_ROLLEN = [
   { code: "vertrouwenspersoon", naam: "Vertrouwenspersoon", groep: "preventie" },
   { code: "lid_cpbw", naam: "Lid comité PBW", groep: "preventie" },
   { code: "hulpverlener", naam: "Hulpverlener (eerste hulp)", groep: "nood" },
-  { code: "interventieploeg", naam: "Lid eerste interventieploeg (brand, evacuatie)", groep: "nood" },
+  { code: "brandbestrijding", naam: "Brandbestrijding (eerste interventie)", groep: "nood" },
+  { code: "evacuatie", naam: "Evacuatie (verantwoordelijke of begeleider)", groep: "nood" },
+  { code: "coordinator_noodplan", naam: "Coördinator noodplan", groep: "nood" },
+  { code: "interventieploeg", naam: "Lid eerste interventieploeg (brand, evacuatie)", groep: "nood", vervallen: true },
   { code: "contactpersoon", naam: "Contactpersoon", groep: "overig" },
   { code: "andere", naam: "Andere rol", groep: "overig" },
-] as const satisfies readonly { code: string; naam: string; groep: RolGroep }[];
+] as const satisfies readonly { code: string; naam: string; groep: RolGroep; vervallen?: boolean }[];
 export type PersoonRol = (typeof PERSOON_ROLLEN)[number]["code"];
 
 export function vindPersoonRol(code: string) {
   return PERSOON_ROLLEN.find((r) => r.code === code);
 }
+
+/** Kan deze rol nog nieuw toegekend worden? (Niet bij een vervallen rol.) */
+export function isToekenbareRol(code: string): boolean {
+  const r = vindPersoonRol(code);
+  return !!r && !("vervallen" in r && r.vervallen);
+}
+
+/** Rollen die in een keuzelijst voor een nieuwe toewijzing mogen staan. */
+export const TOEKENBARE_ROLLEN = PERSOON_ROLLEN.filter((r) => isToekenbareRol(r.code));
 
 export function rolNaam(code: string, omschrijving?: string | null): string {
   const r = vindPersoonRol(code);
@@ -157,6 +174,100 @@ export function controleerDatum(waarde: string | null | undefined, veld: string)
 /** Een toewijzing is actief op datum d als van <= d en (tot leeg of tot >= d). */
 export function isActieveToewijzing(t: { van: string; tot: string | null }, d = vandaag()): boolean {
   return t.van <= d && (t.tot === null || t.tot >= d);
+}
+
+/* ---------------- Stap 7: externe organisaties ---------------- */
+
+/**
+ * VOORSTEL (BESLIST als startlijst door Rob, 2026-12-14): soorten externe
+ * organisaties. Hulplijst, geen wettelijke opsomming (TE VALIDEREN).
+ */
+export const EXTERNE_SOORTEN = [
+  { code: "edpbw", naam: "Externe dienst voor preventie en bescherming (EDPBW)" },
+  { code: "edtc", naam: "Externe dienst voor technische controles" },
+  { code: "verzekeraar_ao", naam: "Verzekeraar arbeidsongevallen" },
+  { code: "sociaal_secretariaat", naam: "Sociaal secretariaat" },
+  { code: "hulpdienstenzone", naam: "Hulpverleningszone / brandweer" },
+  { code: "andere", naam: "Andere" },
+] as const;
+export type ExterneSoort = (typeof EXTERNE_SOORTEN)[number]["code"];
+
+export function externeSoortNaam(code: string): string {
+  return EXTERNE_SOORTEN.find((s) => s.code === code)?.naam ?? code;
+}
+
+/** VOORSTEL: rollen van contactpersonen bij een externe organisatie (TE VALIDEREN). */
+export const EXTERNE_ROLLEN = [
+  { code: "preventieadviseur", naam: "Preventieadviseur" },
+  { code: "arbeidsarts", naam: "Arbeidsarts" },
+  { code: "dossierbeheerder", naam: "Accountbeheerder of dossierbeheerder" },
+  { code: "contactpersoon", naam: "Contactpersoon" },
+  { code: "andere", naam: "Andere rol" },
+] as const;
+export type ExterneRol = (typeof EXTERNE_ROLLEN)[number]["code"];
+
+export function externeRolNaam(code: string, omschrijving?: string | null): string {
+  const r = EXTERNE_ROLLEN.find((x) => x.code === code);
+  if (!r) return code;
+  if (code === "andere") return omschrijving || r.naam;
+  return omschrijving ? `${r.naam} (${omschrijving})` : r.naam;
+}
+
+/* ---------------- Stap 7: huisstijl en logo ---------------- */
+
+/** Huisstijlkleur als #rrggbb (kleine letters), of null bij lege invoer. */
+export function normaliseerKleur(invoer: string | null | undefined): string | null {
+  const k = (invoer ?? "").trim().toLowerCase();
+  if (!k) return null;
+  const metHekje = k.startsWith("#") ? k : `#${k}`;
+  if (/^#[0-9a-f]{3}$/.test(metHekje)) return `#${metHekje.slice(1).split("").map((c) => c + c).join("")}`;
+  if (!/^#[0-9a-f]{6}$/.test(metHekje)) throw new KisFout("Geef een kleur als #rrggbb, bv. #1f6f8b.");
+  return metHekje;
+}
+
+/** VOORSTEL: maximale grootte van een logo. Enkel PNG of JPG (geen SVG: kan code bevatten). */
+export const LOGO_MAX_GROOTTE = 2 * 1024 * 1024;
+export const LOGO_EXTENSIES = ["png", "jpg", "jpeg"] as const;
+
+/** Controleert naam en grootte van een logo (de inhoud controleert de bestandsmodule). */
+export function controleerLogo(naam: string, grootte: number) {
+  const ext = naam.includes(".") ? naam.split(".").pop()!.toLowerCase() : "";
+  if (!(LOGO_EXTENSIES as readonly string[]).includes(ext)) throw new KisFout("Een logo is een PNG- of JPG-bestand.");
+  if (grootte === 0) throw new KisFout("Het logobestand is leeg.");
+  if (grootte > LOGO_MAX_GROOTTE) throw new KisFout(`Het logo is te groot (maximaal ${LOGO_MAX_GROOTTE / 1024 / 1024} MB).`);
+}
+
+/* ---------------- Stap 7: organigram ---------------- */
+
+export interface OrganigramPersoon { id: string; rapporteertAanId: string | null }
+
+/**
+ * Bouwt het organigram uit de expliciete relatie "rapporteert aan" (nooit
+ * afgeleid uit functietitels). Wortels: personen zonder (zichtbare)
+ * leidinggevende die zelf medewerkers hebben. "Nog niet ingedeeld": personen
+ * zonder leidinggevende én zonder medewerkers.
+ */
+export function bouwOrganigram<T extends OrganigramPersoon>(personen: T[]) {
+  const ids = new Set(personen.map((p) => p.id));
+  const kinderen = new Map<string, T[]>();
+  for (const p of personen) {
+    if (p.rapporteertAanId && ids.has(p.rapporteertAanId) && p.rapporteertAanId !== p.id) {
+      kinderen.set(p.rapporteertAanId, [...(kinderen.get(p.rapporteertAanId) ?? []), p]);
+    }
+  }
+  const zonderLeiding = personen.filter((p) => !p.rapporteertAanId || !ids.has(p.rapporteertAanId) || p.rapporteertAanId === p.id);
+  const wortels = zonderLeiding.filter((p) => (kinderen.get(p.id)?.length ?? 0) > 0);
+  const nietIngedeeld = zonderLeiding.filter((p) => (kinderen.get(p.id)?.length ?? 0) === 0);
+  type Knoop = { persoon: T; medewerkers: Knoop[] };
+  const bezocht = new Set<string>();
+  const bouw = (p: T): Knoop => {
+    bezocht.add(p.id);
+    return { persoon: p, medewerkers: (kinderen.get(p.id) ?? []).filter((k) => !bezocht.has(k.id)).map(bouw) };
+  };
+  const bomen = wortels.map(bouw);
+  // Veiligheidsnet: wie in een kring zit (kan de databank niet, maar toch) komt niet stil verloren.
+  const verloren = personen.filter((p) => !bezocht.has(p.id) && !nietIngedeeld.includes(p));
+  return { bomen, nietIngedeeld: [...nietIngedeeld, ...verloren] };
 }
 
 /* ---------------- Logboekcategorieën ---------------- */
