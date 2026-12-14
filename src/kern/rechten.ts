@@ -68,6 +68,12 @@ export const RECHTEN = [
    * VOORSTEL: bedrijfsadmin, consultant en preventiemedewerker.
    */
   "bibliotheek.beheren",
+  /**
+   * Instellingen van de bibliotheek: de lijst met documentsoorten (stap 6 nazorg).
+   * BESLIST door Rob (2026-12-14): soorten op maat van de klant. VOORSTEL: beheer
+   * zoals de logboekcategorieën enkel door bedrijfsadmin en gemachtigde consultant.
+   */
+  "bibliotheek.instellingen",
 ] as const;
 export type Recht = (typeof RECHTEN)[number];
 

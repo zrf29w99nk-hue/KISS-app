@@ -3,7 +3,8 @@ import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { moduleBeschikbaar } from "@/kern/toegang";
 import { lijstDocumenten, magBibliotheekBeheren } from "@/kern/documenten";
-import { DOCUMENT_HOOFDSTUKKEN, DOCUMENT_SOORTEN, DOCUMENT_STATUS_NAMEN, type DocumentStatus } from "@/kern/document-regels";
+import { DOCUMENT_HOOFDSTUKKEN, DOCUMENT_STATUS_NAMEN, SOORT_SJABLOON, type DocumentStatus } from "@/kern/document-regels";
+import { soortenVan } from "@/kern/document-soorten";
 import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
 import { nieuwDocumentActie } from "@/app/acties";
 import { ActieFormulier } from "@/components/ActieFormulier";
@@ -27,7 +28,9 @@ export default async function Bibliotheek({ searchParams }: { searchParams: Prom
     zoek: een(sp.zoek), soort: sjablonen ? "" : een(sp.soort), hoofdstuk: een(sp.hoofdstuk),
     status: beheer || status !== "vervallen" ? status : "" as const,
   };
-  const documenten = await lijstDocumenten(ctx, { ...filter, weergave: sjablonen ? "sjablonen" : "documenten", limiet: LIMIET });
+  const [documenten, soorten] = await Promise.all([
+    lijstDocumenten(ctx, { ...filter, weergave: sjablonen ? "sjablonen" : "documenten", limiet: LIMIET }), soortenVan(ctx),
+  ]);
   const gefilterd = !!(filter.zoek || filter.soort || filter.hoofdstuk || filter.status);
   const wis = sjablonen ? "/bibliotheek?weergave=sjablonen" : "/bibliotheek";
 
@@ -40,6 +43,7 @@ export default async function Bibliotheek({ searchParams }: { searchParams: Prom
           ? "Blanco sjablonen van " + ctx.bedrijf.naam + ". Download een sjabloon en vul het in; het ingevulde document laad je op als nieuw document."
           : `Alle documenten van ${ctx.bedrijf.naam}${beheer ? ", ook concepten en vertrouwelijke documenten" : " met een geldende versie"}.`}
         {" "}De bibliotheek is een overzicht: een document dat ook in een ander hoofdstuk verschijnt, is hetzelfde document.
+        {heeftRecht(ctx.rol, "bibliotheek.instellingen") && <> <Link href="/bibliotheek/instellingen">Instellingen bibliotheek</Link></>}
       </p>
 
       <form className="filterbalk" method="get">
@@ -51,7 +55,7 @@ export default async function Bibliotheek({ searchParams }: { searchParams: Prom
           <label>Soort
             <select name="soort" defaultValue={filter.soort}>
               <option value="">Alle</option>
-              {DOCUMENT_SOORTEN.filter((s) => s.code !== "sjabloon").map((s) => <option key={s.code} value={s.code}>{s.naam}</option>)}
+              {soorten.filter((s) => s.code !== SOORT_SJABLOON).map((s) => <option key={s.code} value={s.code}>{s.naam}{s.actief ? "" : " (uitgeschakeld)"}</option>)}
             </select>
           </label>
         )}
@@ -75,7 +79,7 @@ export default async function Bibliotheek({ searchParams }: { searchParams: Prom
 
       {documenten.length === 0
         ? <p className="melding">{gefilterd ? "Geen documenten gevonden met deze zoekopdracht." : sjablonen ? "Nog geen sjablonen." : "Nog geen documenten."}</p>
-        : <DocumentenTabel documenten={documenten} />}
+        : <DocumentenTabel documenten={documenten} soorten={soorten} />}
       {documenten.length >= LIMIET && <p className="uitleg">Enkel de eerste {LIMIET} documenten worden getoond. Verfijn de zoekopdracht.</p>}
 
       {beheer && (
@@ -85,12 +89,12 @@ export default async function Bibliotheek({ searchParams }: { searchParams: Prom
             <input type="hidden" name="bedrijfId" value={ctx.bedrijf.id} />
             {sjablonen ? (
               <>
-                <input type="hidden" name="soort" value="sjabloon" />
+                <input type="hidden" name="soort" value={SOORT_SJABLOON} />
                 <input type="hidden" name="hoofdstuk" value="bibliotheek" />
                 <label>Titel <span className="verplicht">(verplicht)</span><input name="titel" required maxLength={200} /></label>
                 <label>Omschrijving (optioneel)<textarea name="omschrijving" rows={2} maxLength={4000} /></label>
               </>
-            ) : <DocumentVelden />}
+            ) : <DocumentVelden soorten={soorten} />}
             <VersieVelden extensies={TOEGELATEN_EXTENSIES} maxMb={MAX_GROOTTE / 1024 / 1024} eerste />
           </ActieFormulier>
         </section>

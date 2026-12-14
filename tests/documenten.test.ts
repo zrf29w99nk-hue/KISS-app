@@ -13,8 +13,9 @@ import { LokaleOpslag, zetOpslag } from "../src/kern/opslag";
 import { bestandVoorDownload, verwijderBestand } from "../src/kern/bestanden";
 import { heeftRecht, ROLLEN } from "../src/kern/rechten";
 import {
-  controleerDocument, documentNummer, documentStatus, teHerzien, versieRol,
+  controleerDocument, controleerVersielabel, documentNummer, documentStatus, teHerzien, versieNaam, versieRol,
 } from "../src/kern/document-regels";
+import { hernoemSoort, soortenVan, verplaatsSoort, voegSoortToe, zetSoortActief } from "../src/kern/document-soorten";
 import {
   documentenVanHoofdstuk, haalDocument, laatVervallen, lijstDocumenten, maakDocument, maakVersieDefinitief,
   neemOpnieuwInGebruik, schrapConcept, voegVersieToe, wijzigDocument,
@@ -27,7 +28,7 @@ describe("documentregels zonder databank", () => {
   it("titel verplicht, soort en hoofdstuk uit de vaste lijst", () => {
     expect(() => controleerDocument({ titel: "  " })).toThrow(/titel/);
     expect(controleerDocument({ titel: " Procedure  brand " })).toMatchObject({ titel: "Procedure brand", soort: "andere", hoofdstuk: "bibliotheek", vertrouwelijk: false, herzienTegen: null });
-    expect(() => controleerDocument({ titel: "x", soort: "geheim" })).toThrow(/soort/);
+    expect(() => controleerDocument({ titel: "x", soort: "Geheim!" })).toThrow(/soort/);
     expect(() => controleerDocument({ titel: "x", hoofdstuk: "audit" })).toThrow(/hoofdstuk/);
     expect(() => controleerDocument({ titel: "x", herzienTegen: "31/12/2027" })).toThrow(/datum/);
   });
@@ -42,12 +43,18 @@ describe("documentregels zonder databank", () => {
     expect(versieRol({ status: "concept", versienummer: 3 }, 2)).toBe("Concept");
     expect(teHerzien("2026-12-01", "2026-12-14")).toBe(true);
     expect(teHerzien(null, "2026-12-14")).toBe(false);
+    expect(versieNaam({ versienummer: 2, versielabel: "rev. B" })).toBe("v2 (rev. B)");
+    expect(versieNaam({ versienummer: 2, versielabel: null })).toBe("v2");
+    expect(controleerVersielabel("  2.1 ")).toBe("2.1");
+    expect(controleerVersielabel("")).toBeNull();
+    expect(() => controleerVersielabel("x".repeat(31))).toThrow(/label/);
   });
 
   it("iedereen leest de bibliotheek; beheren enkel admin, consultant en preventiemedewerker", () => {
     for (const rol of ROLLEN) {
       expect(heeftRecht(rol, "bibliotheek.lezen")).toBe(true);
       expect(heeftRecht(rol, "bibliotheek.beheren")).toBe(rol !== "gebruiker");
+      expect(heeftRecht(rol, "bibliotheek.instellingen")).toBe(rol === "bedrijfsadmin" || rol === "consultant");
     }
   });
 });
@@ -97,7 +104,7 @@ describe.skipIf(!metDatabank)("documenten en bibliotheek (databank)", () => {
     expect(n).toBe(0);
   });
 
-  it("versies: concept → definitief, oudere definitieve versie blijft raadpleegbaar", async () => {
+  it("versies: concept → definitief; oudere versie blijft voor beheerders, gewone gebruiker ziet enkel de geldende", async () => {
     const p = await ctx(prevA, A);
     const g = await ctx(gewoneA, A);
     const d = await maakDocument(p, { titel: "Procedure werken op hoogte", soort: "procedure" }, { naam: "hoogte-v1.pdf", inhoud: pdf("versie 1") });
@@ -128,11 +135,16 @@ describe.skipIf(!metDatabank)("documenten en bibliotheek (databank)", () => {
     expect(doc?.versies.map((v) => [v.versienummer, v.status])).toEqual([[2, "definitief"], [1, "definitief"]]);
     expect(doc?.versies[0].titelVastgesteld).toBe("Procedure werken op hoogte");
 
-    // Oudere versie blijft te openen, met haar eigen inhoud.
+    // BESLIST door Rob (14/12/2026): de gewone gebruiker ziet enkel de geldende versie, ook niet via de bestandslink.
     zicht = await haalDocument(g, d.id);
-    const v1 = zicht!.versies.find((v) => v.versienummer === 1)!;
-    const dl = await bestandVoorDownload(g, v1.bestandId);
+    expect(zicht?.versies.map((v) => v.versienummer)).toEqual([2]);
+    const v1 = doc!.versies.find((v) => v.versienummer === 1)!;
+    expect(await bestandVoorDownload(g, v1.bestandId)).toBeNull();
+    // Een beheerder opent de oudere versie wel, met haar eigen inhoud.
+    const dl = await bestandVoorDownload(p, v1.bestandId);
     expect(await leesTekst(dl!.stroom)).toContain("versie 1");
+    const dl2 = await bestandVoorDownload(g, doc!.versies[0].bestandId);
+    expect(await leesTekst(dl2!.stroom)).toContain("versie 2");
   });
 
   it("een definitieve versie kan nooit meer wijzigen, ook niet rechtstreeks in de databank", async () => {
@@ -227,6 +239,42 @@ describe.skipIf(!metDatabank)("documenten en bibliotheek (databank)", () => {
     expect((await lijstDocumenten(p)).map((x) => x.id)).not.toContain(s.id);
     const [jaar, nr] = s.nummer.split("-").slice(1);
     expect((await lijstDocumenten(p, { zoek: `${jaar}-${Number(nr)}`, weergave: "alles" })).map((x) => x.id)).toEqual([s.id]);
+  });
+
+  it("eigen versielabel: optioneel, vast zodra de versie definitief is", async () => {
+    const p = await ctx(prevA, A);
+    const d = await maakDocument(p, { titel: "Labeltest" }, { naam: "l.pdf", inhoud: pdf("l") }, { definitief: true, versielabel: "rev. A" });
+    await voegVersieToe(p, d.id, { naam: "l2.pdf", inhoud: pdf("l2") }, { versielabel: "rev. B" });
+    const doc = await haalDocument(p, d.id);
+    expect(doc?.versies.map((v) => v.versielabel)).toEqual(["rev. B", "rev. A"]);
+    await expect(c`update document_versie set versielabel = 'rev. Z' where id = ${doc!.versies[1].id}`).rejects.toThrow(/KIS_VERSIE_VASTGESTELD/);
+    await expect(voegVersieToe(p, d.id, { naam: "l3.pdf", inhoud: pdf("l3") }, { versielabel: "x".repeat(31) })).rejects.toThrow(/label/);
+  });
+
+  it("documentsoorten per bedrijf: basislijst, aanpassen, uitschakelen; sjabloon blijft actief", async () => {
+    const a = await ctx(adminA, A);
+    const p = await ctx(prevA, A);
+    const basis = await soortenVan(p);
+    expect(basis.map((s) => s.code)).toContain("procedure");
+    expect(basis.every((s) => s.standaard && s.actief)).toBe(true);
+    // Enkel admin en consultant beheren de lijst.
+    await expect(voegSoortToe(p, "Brandvergunning")).rejects.toThrow();
+    const code = await voegSoortToe(a, "Brandvergunning");
+    await expect(voegSoortToe(a, "brandvergunning")).rejects.toThrow(/bestaat al/);
+    const d = await maakDocument(p, { titel: "Vergunning magazijn", soort: code }, { naam: "v.pdf", inhoud: pdf("v") });
+    await hernoemSoort(a, code, "Milieu- en brandvergunning");
+    await verplaatsSoort(a, code, "op");
+    await zetSoortActief(a, code, false);
+    // Uitgeschakeld: niet meer te kiezen, bestaand document behoudt zijn soort en kan nog gewijzigd worden.
+    await expect(maakDocument(p, { titel: "Nog een", soort: code }, { naam: "w.pdf", inhoud: pdf("w") })).rejects.toThrow(/soort/);
+    await wijzigDocument(p, d.id, { titel: "Vergunning magazijn (2026)", soort: code });
+    expect((await haalDocument(p, d.id))?.soort).toBe(code);
+    await expect(zetSoortActief(a, "sjabloon", false)).rejects.toThrow(/sjablonen/);
+    await expect(c`update document_soort set actief = false where bedrijf_id = ${A} and code = 'sjabloon'`).rejects.toThrow(/sjabloon_actief/);
+    // Strikt per bedrijf: B kent de eigen soort van A niet.
+    const b = await ctx(adminB, B);
+    expect((await soortenVan(b)).map((s) => s.code)).not.toContain(code);
+    await expect(maakDocument(b, { titel: "X", soort: code }, { naam: "x.pdf", inhoud: pdf("x") })).rejects.toThrow(/soort/);
   });
 
   it("strikte scheiding: bedrijf B ziet niets van A, ook niet via id of bestandslink", async () => {
