@@ -8,10 +8,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { bereidDatabankVoor, maakTestAccount, metDatabank } from "./hulp";
 import { sluitDb } from "../src/db";
-import { kenToegangToe, KisFout, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker } from "../src/kern/toegang";
+import { kenToegangToe, KisFout, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker, zetModuleNiveaus } from "../src/kern/toegang";
 import { LokaleOpslag, zetOpslag } from "../src/kern/opslag";
 import { bestandVoorDownload, verwijderBestand } from "../src/kern/bestanden";
-import { heeftRecht, ROLLEN } from "../src/kern/rechten";
 import {
   controleerDocument, controleerVersielabel, documentNummer, documentStatus, teHerzien, versieNaam, versieRol,
 } from "../src/kern/document-regels";
@@ -50,13 +49,6 @@ describe("documentregels zonder databank", () => {
     expect(() => controleerVersielabel("x".repeat(31))).toThrow(/label/);
   });
 
-  it("iedereen leest de bibliotheek; beheren enkel admin, consultant en preventiemedewerker", () => {
-    for (const rol of ROLLEN) {
-      expect(heeftRecht(rol, "bibliotheek.lezen")).toBe(true);
-      expect(heeftRecht(rol, "bibliotheek.beheren")).toBe(rol !== "gebruiker");
-      expect(heeftRecht(rol, "bibliotheek.instellingen")).toBe(rol === "bedrijfsadmin" || rol === "consultant");
-    }
-  });
 });
 
 /* ------------------------------------------------------------------ */
@@ -86,10 +78,12 @@ describe.skipIf(!metDatabank)("documenten en bibliotheek (databank)", () => {
     prevA = await maakTestAccount(c, "PrevA");
     gewoneA = await maakTestAccount(c, "GewoneA");
     adminB = await maakTestAccount(c, "AdminB");
-    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).bedrijfId;
-    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "admin" } })).bedrijfId;
+    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "admin" } })).bedrijfId;
     const a = await ctx(adminA, A);
-    await kenToegangToe(a, { email: prevA.email, rol: "preventiemedewerker" });
+    // Vroegere preventiemedewerker: gebruiker met logboek en bibliotheek op "bewerken".
+    await kenToegangToe(a, { email: prevA.email, rol: "gebruiker" });
+    await zetModuleNiveaus(a, prevA.id, { logboek: "bewerken", bibliotheek: "bewerken" });
     await kenToegangToe(a, { email: gewoneA.email, rol: "gebruiker" });
   });
 
@@ -203,16 +197,22 @@ describe.skipIf(!metDatabank)("documenten en bibliotheek (databank)", () => {
     expect((await haalDocument(g, d.id))?.status).toBe("geldig");
   });
 
-  it("vertrouwelijk document: enkel beheerders zien het, ook het bestand niet via een link", async () => {
+  it("vertrouwelijk document: enkel admins zien en maken het, ook het bestand niet via een link", async () => {
+    const a = await ctx(adminA, A);
     const p = await ctx(prevA, A);
     const g = await ctx(gewoneA, A);
-    const d = await maakDocument(p, { titel: "Risicoanalyse psychosociale aspecten", soort: "risicoanalyse", vertrouwelijk: true },
+    // Wie de bibliotheek bewerkt maar geen admin is, kan niets vertrouwelijk maken.
+    await expect(maakDocument(p, { titel: "X", soort: "andere", vertrouwelijk: true },
+      { naam: "x.pdf", inhoud: pdf("x") }, { definitief: true })).rejects.toThrow(/admin/);
+    const d = await maakDocument(a, { titel: "Risicoanalyse psychosociale aspecten", soort: "risicoanalyse", vertrouwelijk: true },
       { naam: "rapsy.pdf", inhoud: pdf("vertrouwelijk") }, { definitief: true });
-    const bestandId = (await haalDocument(p, d.id))!.versies[0].bestandId;
-    expect(await haalDocument(g, d.id)).toBeNull();
-    expect(await bestandVoorDownload(g, bestandId)).toBeNull();
-    expect((await lijstDocumenten(g, { zoek: "psychosociale" }))).toHaveLength(0);
-    expect((await lijstDocumenten(p, { zoek: "psychosociale" }))).toHaveLength(1);
+    const bestandId = (await haalDocument(a, d.id))!.versies[0].bestandId;
+    for (const x of [g, p]) {
+      expect(await haalDocument(x, d.id)).toBeNull();
+      expect(await bestandVoorDownload(x, bestandId)).toBeNull();
+      expect((await lijstDocumenten(x, { zoek: "psychosociale" }))).toHaveLength(0);
+    }
+    expect((await lijstDocumenten(a, { zoek: "psychosociale" }))).toHaveLength(1);
   });
 
   it("basisdocument: bibliotheek en bedrijfsprofiel tonen aantoonbaar hetzelfde document en dezelfde versie", async () => {

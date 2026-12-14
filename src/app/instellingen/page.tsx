@@ -1,10 +1,10 @@
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import Link from "next/link";
-import { bewaarRol, intrekken, voegToegangToe } from "@/app/acties";
+import { bewaarModuleNiveaus, bewaarRol, intrekken, persoonVanGebruiker, rechtenOvernemen, voegToegangToe } from "@/app/acties";
 import { actiefBedrijf } from "@/kern/sessie";
-import { actieveModules, lijstToegang } from "@/kern/toegang";
-import { heeftRecht, isRol, ROL_NAMEN, ROL_UITLEG, ROLLEN } from "@/kern/rechten";
+import { actieveModules, instelbareModules, lijstToegang, moduleNiveausVanBedrijf } from "@/kern/toegang";
+import { heeftRecht, isRol, NIVEAU_NAMEN, NIVEAUS, niveauVoor, ROL_NAMEN, ROL_UITLEG, ROLLEN } from "@/kern/rechten";
 import { MODULES } from "@/modules/registry";
 
 function RolKeuze({ waarde }: { waarde?: string }) {
@@ -20,10 +20,13 @@ const datum = (d: Date) => d.toLocaleDateString("nl-BE", { day: "2-digit", month
 export default async function Instellingen() {
   const ctx = await actiefBedrijf();
   // Rechtencontrole op de server: ook een rechtstreekse link geeft geen toegang.
-  if (!heeftRecht(ctx.rol, "bedrijf.instellingen")) {
-    return <GeenToegangMelding tekst="Enkel een bedrijfsadmin of een gemachtigde consultant kan de bedrijfsinstellingen openen." />;
+  if (!heeftRecht(ctx, "bedrijf.instellingen")) {
+    return <GeenToegangMelding tekst="Enkel een admin kan de bedrijfsinstellingen openen." />;
   }
-  const [toegangen, modules] = await Promise.all([lijstToegang(ctx), actieveModules(ctx)]);
+  const [toegangen, modules, instelbaar, niveaus] = await Promise.all([
+    lijstToegang(ctx), actieveModules(ctx), instelbareModules(ctx), moduleNiveausVanBedrijf(ctx),
+  ]);
+  const gebruikers = toegangen.filter((t) => t.rol === "gebruiker");
   const b = ctx.bedrijf.id;
 
   return (
@@ -39,36 +42,86 @@ export default async function Instellingen() {
       </p>
 
       <h2>Gebruikers en toegang</h2>
+      <p className="uitleg">
+        Een admin heeft alle rechten. Een gebruiker kan altijd snel een logboekitem invoeren en ziet of bewerkt verder enkel
+        de modules die je hieronder per gebruiker instelt. De functie vul je één keer in bij de persoon in het bedrijfsprofiel.
+      </p>
       <table className="tabel">
-        <thead><tr><th>Naam</th><th>E-mail</th><th>Rol</th><th>Sinds</th><th></th></tr></thead>
+        <thead><tr><th>Naam en functie</th><th>E-mail</th><th>Rol</th><th>Modules</th><th>Sinds</th><th></th></tr></thead>
         <tbody>
-          {toegangen.map((t) => (
-            <tr key={t.id}>
-              <td>{t.naam}{t.gebruikerId === ctx.gebruiker.id && " (jij)"}</td>
-              <td>{t.email}</td>
-              <td>
-                <ActieFormulier actie={bewaarRol} knop="Wijzig" className="formulier-rij">
-                  <input type="hidden" name="bedrijfId" value={b} />
-                  <input type="hidden" name="toegangId" value={t.id} />
-                  <RolKeuze waarde={t.rol} />
-                </ActieFormulier>
-              </td>
-              <td>{datum(t.toegekendOp)}</td>
-              <td>
-                <ActieFormulier actie={intrekken} knop="Toegang intrekken" className="formulier-rij" gevaar>
-                  <input type="hidden" name="bedrijfId" value={b} />
-                  <input type="hidden" name="toegangId" value={t.id} />
-                </ActieFormulier>
-              </td>
-            </tr>
-          ))}
+          {toegangen.map((t) => {
+            const eigen = niveaus.get(t.gebruikerId) ?? {};
+            const rol = isRol(t.rol) ? t.rol : "gebruiker";
+            const anderen = gebruikers.filter((g) => g.gebruikerId !== t.gebruikerId);
+            return (
+              <tr key={t.id}>
+                <td>
+                  {t.naam}{t.gebruikerId === ctx.gebruiker.id && " (jij)"}
+                  <br />
+                  {t.persoonId
+                    ? <Link href={`/bedrijfsprofiel/personen/${t.persoonId}`} className="uitleg">{t.functie || "Functie invullen"}</Link>
+                    : (
+                      <ActieFormulier actie={persoonVanGebruiker} knop="Functie invullen" className="formulier-rij">
+                        <input type="hidden" name="bedrijfId" value={b} />
+                        <input type="hidden" name="gebruikerId" value={t.gebruikerId} />
+                      </ActieFormulier>
+                    )}
+                </td>
+                <td>{t.email}</td>
+                <td>
+                  <ActieFormulier actie={bewaarRol} knop="Wijzig" className="formulier-rij">
+                    <input type="hidden" name="bedrijfId" value={b} />
+                    <input type="hidden" name="toegangId" value={t.id} />
+                    <RolKeuze waarde={t.rol} />
+                  </ActieFormulier>
+                </td>
+                <td>
+                  {rol === "admin" ? <span className="uitleg">Alle modules (admin)</span> : (
+                    <details>
+                      <summary>{instelbaar.map((m) => `${m.naam}: ${NIVEAU_NAMEN[niveauVoor(rol, eigen, m.slug)]}`).filter((_, i) => i < 3).join(" · ")}{instelbaar.length > 3 && " …"}</summary>
+                      <ActieFormulier actie={bewaarModuleNiveaus} knop="Modules bewaren" behoudInvoer>
+                        <input type="hidden" name="bedrijfId" value={b} />
+                        <input type="hidden" name="gebruikerId" value={t.gebruikerId} />
+                        {instelbaar.map((m) => (
+                          <label key={m.slug}>{m.naam}{m.status !== "beschikbaar" && <span className="uitleg"> (in opbouw)</span>}
+                            <select name={`niveau_${m.slug}`} defaultValue={niveauVoor(rol, eigen, m.slug)}>
+                              {NIVEAUS.map((n) => <option key={n} value={n}>{NIVEAU_NAMEN[n]}</option>)}
+                            </select>
+                          </label>
+                        ))}
+                      </ActieFormulier>
+                      {anderen.length > 0 && (
+                        <ActieFormulier actie={rechtenOvernemen} knop="Overnemen" className="formulier-rij">
+                          <input type="hidden" name="bedrijfId" value={b} />
+                          <input type="hidden" name="gebruikerId" value={t.gebruikerId} />
+                          <label>Rechten overnemen van
+                            <select name="vanGebruikerId">
+                              {anderen.map((g) => <option key={g.gebruikerId} value={g.gebruikerId}>{g.naam}</option>)}
+                            </select>
+                          </label>
+                        </ActieFormulier>
+                      )}
+                    </details>
+                  )}
+                </td>
+                <td>{datum(t.toegekendOp)}</td>
+                <td>
+                  <ActieFormulier actie={intrekken} knop="Toegang intrekken" className="formulier-rij" gevaar>
+                    <input type="hidden" name="bedrijfId" value={b} />
+                    <input type="hidden" name="toegangId" value={t.id} />
+                  </ActieFormulier>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
 
       <h3>Iemand toegang geven</h3>
       <p className="uitleg">
         Bestaat er al een account met dit e-mailadres (bijvoorbeeld een consultant), dan krijgt dat account toegang.
-        Anders maakt KIS een nieuw account met een tijdelijk wachtwoord.
+        Anders maakt KIS een nieuw account met een tijdelijk wachtwoord. Een nieuwe gebruiker krijgt standaard
+        „Bekijken” voor alle modules; pas dat daarna aan of neem de rechten van een collega over.
       </p>
       <ActieFormulier actie={voegToegangToe} knop="Toegang geven">
         <input type="hidden" name="bedrijfId" value={b} />
@@ -81,7 +134,7 @@ export default async function Instellingen() {
       </ul>
 
       <h2>Modules in het abonnement</h2>
-      <p className="uitleg">Het abonnement wordt ingesteld door KIS. Wat iemand binnen een module mag, hangt af van de rol.</p>
+      <p className="uitleg">Het abonnement wordt ingesteld door KIS. Wat een gebruiker binnen een module mag, stel je hierboven per gebruiker in.</p>
       <table className="tabel">
         <thead><tr><th>Module</th><th>Fase</th><th>Beschikbaar</th></tr></thead>
         <tbody>

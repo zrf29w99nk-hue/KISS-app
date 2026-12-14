@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { MODULES, vindModule, statusLabel } from "@/modules/registry";
 import { actiefBedrijf } from "@/kern/sessie";
-import { moduleBeschikbaar } from "@/kern/toegang";
+import { moduleBeschikbaar, moduleNiveau } from "@/kern/toegang";
 
 export function generateStaticParams() {
   // Gebouwde hoofdstukken hebben een eigen pagina (bv. /logboek).
@@ -18,6 +18,14 @@ export default async function ModulePagina({ params }: { params: Promise<{ modul
       <>
         <h1>{m.naam}</h1>
         <p className="melding">Deze module zit niet in het abonnement van {ctx.bedrijf.naam}.</p>
+      </>
+    );
+  }
+  if (m.fase === 1 && moduleNiveau(ctx, m.slug) === "geen") {
+    return (
+      <>
+        <h1>{m.naam}</h1>
+        <p className="melding">Je hebt geen toegang tot deze module. Vraag het eventueel aan een admin van {ctx.bedrijf.naam}.</p>
       </>
     );
   }

@@ -13,8 +13,8 @@ type Zoek = Record<string, string | string[] | undefined>;
  */
 export default async function Jaarcijfers({ searchParams }: { searchParams: Promise<Zoek> }) {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "logboek.verwerken")) {
-    return <GeenToegangMelding tekst="Enkel preventiemedewerkers, bedrijfsadmins en consultants zien de jaarcijfers van het logboek." />;
+  if (!heeftRecht(ctx, "logboek.verwerken")) {
+    return <GeenToegangMelding tekst="Enkel wie het logboek mag bewerken (en elke admin) ziet de jaarcijfers van het logboek." />;
   }
   const sp = await searchParams;
   const nu = huidigJaar();

@@ -41,7 +41,7 @@ const grootte = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 
 export default async function LogboekDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "logboek.invoeren")) return <GeenToegangMelding tekst="Je hebt geen toegang tot het logboek." />;
+  if (!heeftRecht(ctx, "logboek.invoeren")) return <GeenToegangMelding tekst="Je hebt geen toegang tot het logboek." />;
   // Bestaat niet in dit bedrijf of niet zichtbaar voor jou: in beide gevallen "niet gevonden".
   const item = await haalLogboekitem(ctx, id);
   if (!item) notFound();

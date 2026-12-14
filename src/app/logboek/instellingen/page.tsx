@@ -13,13 +13,13 @@ import { GeenToegangMelding } from "@/components/GeenToegang";
 /** Hoofdstukinstellingen van het logboek: archieftermijn (stap 4) en categorielijst (stap 5). */
 export default async function LogboekInstellingen() {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "logboek.instellingen")) {
-    return <GeenToegangMelding tekst="Enkel een preventiemedewerker, bedrijfsadmin of gemachtigde consultant kan de instellingen van het logboek wijzigen." />;
+  if (!heeftRecht(ctx, "logboek.instellingen")) {
+    return <GeenToegangMelding tekst="Enkel een admin kan de instellingen van het logboek wijzigen." />;
   }
   const [inst, categorieen] = await Promise.all([logboekInstellingen(ctx), categorieenVan(ctx)]);
   const b = ctx.bedrijf.id;
-  // BESLIST door Rob (8/12/2026): categorieën beheert enkel de bedrijfsadmin of gemachtigde consultant.
-  const beheerCategorieen = heeftRecht(ctx.rol, "logboek.categorieen");
+  // BESLIST door Rob (8/12 en 14/12/2026): instellingen van een module enkel voor de admin.
+  const beheerCategorieen = heeftRecht(ctx, "logboek.categorieen");
   return (
     <>
       <p><Link href="/logboek">← Logboek</Link></p>
@@ -52,7 +52,7 @@ export default async function LogboekInstellingen() {
           <ul>
             {categorieen.map((c) => <li key={c.code}>{c.naam}{!c.actief && <> <span className="badge badge-archief">Uitgeschakeld</span></>}</li>)}
           </ul>
-          <p className="uitleg">Enkel een bedrijfsadmin of gemachtigde consultant kan de categorieën wijzigen.</p>
+          <p className="uitleg">Enkel een admin kan de categorieën wijzigen.</p>
         </>
       ) : (<>
       <table className="tabel">

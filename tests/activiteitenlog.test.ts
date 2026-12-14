@@ -11,8 +11,7 @@ import { activiteitLog, user } from "../src/db/schema";
 import { eq } from "drizzle-orm";
 import {
   GeenToegang, kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, wijzigBedrijfsnaam, wijzigRol, zetModule,
-  lijstToegang, type BedrijfsContext, type Gebruiker,
-} from "../src/kern/toegang";
+  lijstToegang, type BedrijfsContext, type Gebruiker, zetModuleNiveaus } from "../src/kern/toegang";
 import { beschrijf, leesAccountlog, leesBedrijfslog } from "../src/kern/activiteitenlog";
 
 describe.skipIf(!metDatabank)("technisch activiteitenlog (databank)", () => {
@@ -32,14 +31,16 @@ describe.skipIf(!metDatabank)("technisch activiteitenlog (databank)", () => {
     adminA = await maakTestAccount(c, "AdminA");
     adminB = await maakTestAccount(c, "AdminB");
     gewoneA = await maakTestAccount(c, "GewoneA");
-    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).bedrijfId;
-    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "admin" } })).bedrijfId;
+    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "admin" } })).bedrijfId;
     const a = await ctx(adminA, A);
     await kenToegangToe(a, { email: gewoneA.email, rol: "gebruiker" });
     await kenToegangToe(a, { email: "nieuw@test.kis", naam: "Nieuw Account", rol: "gebruiker" });
     await wijzigBedrijfsnaam(a, "Bedrijf A bv");
     const t = (await lijstToegang(a)).find((x) => x.gebruikerId === gewoneA.id)!;
-    await wijzigRol(a, t.id, "preventiemedewerker");
+    await zetModuleNiveaus(a, gewoneA.id, { logboek: "bewerken", bibliotheek: "geen" });
+    await zetModuleNiveaus(a, gewoneA.id, { logboek: "bewerken" }); // ongewijzigd: geen nieuwe logregel
+    await wijzigRol(a, t.id, "admin");
     const t2 = (await lijstToegang(a)).find((x) => x.gebruikerId === gewoneA.id)!;
     await trekToegangIn(a, t2.id);
     await zetModule(beheerder.id, A, "agenda", true);
@@ -53,9 +54,11 @@ describe.skipIf(!metDatabank)("technisch activiteitenlog (databank)", () => {
     const zinnen = rijen.map((r) => beschrijf(r, context));
     expect(zinnen).toContain("Bedrijf aangemaakt: Bedrijf A");
     expect(zinnen).toContain('Bedrijfsnaam gewijzigd van "Bedrijf A" naar "Bedrijf A bv"');
-    expect(zinnen).toContain("Toegang gegeven aan AdminA als Bedrijfsadmin");
+    expect(zinnen).toContain("Toegang gegeven aan AdminA als Admin");
     expect(zinnen).toContain("Toegang gegeven aan GewoneA als Gebruiker");
-    expect(zinnen).toContain("Toegang gegeven aan GewoneA als Preventiemedewerker");
+    expect(zinnen).toContain("Toegang gegeven aan GewoneA als Admin");
+    expect(zinnen.filter((z) => z === "Module Logboek voor GewoneA: Bewerken")).toHaveLength(1);
+    expect(zinnen).toContain("Module Bibliotheek voor GewoneA: Niet zichtbaar");
     expect(zinnen.filter((z) => z.startsWith("Toegang ingetrokken")).length).toBe(2); // rolwissel + intrekking
     expect(zinnen).toContain("Module Preventieagenda aangezet in het abonnement");
     expect(zinnen).toContain("Module Preventieagenda uitgezet in het abonnement");

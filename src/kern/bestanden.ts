@@ -165,7 +165,7 @@ export async function laadBestandOp(ctx: BedrijfsContext, invoer: NieuwBestand):
  * volgende hoofdstukken: ook wie het onderdeel mag zien dat het bestand gebruikt.
  */
 function magOpenen(ctx: BedrijfsContext, b: { opgeladenDoor: string; verwijderdOp: Date | null }): boolean {
-  if (heeftRecht(ctx.rol, "bestanden.alle_lezen")) return true;
+  if (heeftRecht(ctx, "bestanden.alle_lezen")) return true;
   return b.opgeladenDoor === ctx.gebruiker.id && !b.verwijderdOp;
 }
 
@@ -176,14 +176,14 @@ function magOpenen(ctx: BedrijfsContext, b: { opgeladenDoor: string; verwijderdO
  * item voegde.
  */
 async function zichtbaarViaLogboek(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
-  const alles = heeftRecht(ctx.rol, "logboek.vertrouwelijk_lezen");
+  const alles = heeftRecht(ctx, "vertrouwelijk.lezen");
   const [r] = await tx.execute<{ ok: boolean }>(sql`select exists (
       select 1 from bestand_gebruik g
       join logboekitem l on l.id::text = g.eigenaar_id and l.bedrijf_id = g.bedrijf_id
       where g.bestand_id = ${bestandId}::uuid and g.eigenaar_type = 'logboekitem'
         and g.beeindigd_op is null and g.bedrijf_id = ${ctx.bedrijf.id}::uuid
-        and (l.verwijderd_op is null or ${heeftRecht(ctx.rol, "logboek.verwerken")})
-        and (${alles} or not l.vertrouwelijk or l.aangemaakt_door = ${ctx.gebruiker.id})
+        and (l.verwijderd_op is null or ${heeftRecht(ctx, "logboek.verwerken")})
+        and (l.aangemaakt_door = ${ctx.gebruiker.id} or (${heeftRecht(ctx, "logboek.lezen")} and (${alles} or not l.vertrouwelijk)))
     ) as ok`);
   return !!r?.ok;
 }
@@ -194,13 +194,15 @@ async function zichtbaarViaLogboek(tx: Tx, ctx: BedrijfsContext, bestandId: stri
  * bibliotheek: enkel de geldende versie van niet-vertrouwelijke, niet-vervallen documenten.
  */
 async function zichtbaarViaDocument(tx: Tx, ctx: BedrijfsContext, bestandId: string): Promise<boolean> {
-  if (!heeftRecht(ctx.rol, "bibliotheek.lezen")) return false;
-  const beheer = heeftRecht(ctx.rol, "bibliotheek.beheren");
+  if (!heeftRecht(ctx, "bibliotheek.lezen")) return false;
+  const beheer = heeftRecht(ctx, "bibliotheek.beheren");
+  const vertrouwelijk = heeftRecht(ctx, "vertrouwelijk.lezen");
   const [r] = await tx.execute<{ ok: boolean }>(sql`select exists (
       select 1 from document_versie v
       join document d on d.id = v.document_id and d.bedrijf_id = v.bedrijf_id
       where v.bestand_id = ${bestandId}::uuid and v.bedrijf_id = ${ctx.bedrijf.id}::uuid
-        and (${beheer} or (v.status = 'definitief' and not d.vertrouwelijk and d.vervallen_op is null
+        and (${vertrouwelijk} or not d.vertrouwelijk)
+        and (${beheer} or (v.status = 'definitief' and d.vervallen_op is null
           and v.versienummer = (select max(w.versienummer) from document_versie w
                                 where w.document_id = v.document_id and w.status = 'definitief')))
     ) as ok`);
@@ -210,7 +212,7 @@ async function zichtbaarViaDocument(tx: Tx, ctx: BedrijfsContext, bestandId: str
 /** Bestanden die de gebruiker mag zien, nieuwste eerst, met het aantal actieve gebruiken. */
 export async function lijstBestanden(ctx: BedrijfsContext, opties: { metVerwijderd?: boolean } = {}) {
   vereisRecht(ctx, "bestanden.opladen");
-  const alles = heeftRecht(ctx.rol, "bestanden.alle_lezen");
+  const alles = heeftRecht(ctx, "bestanden.alle_lezen");
   return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, (tx) =>
     tx.select({
       id: bestand.id, naam: bestand.naam, mimeType: bestand.mimeType, grootte: bestand.grootte,
@@ -259,7 +261,7 @@ export async function verwijderBestand(ctx: BedrijfsContext, id: string) {
     const [b] = await tx.select().from(bestand)
       .where(and(eq(bestand.id, id), eq(bestand.bedrijfId, ctx.bedrijf.id))).for("update");
     if (!b || !magOpenen(ctx, b)) throw new KisFout("Onbekend bestand.");
-    if (b.opgeladenDoor !== ctx.gebruiker.id && !heeftRecht(ctx.rol, "bedrijf.instellingen")) {
+    if (b.opgeladenDoor !== ctx.gebruiker.id && !heeftRecht(ctx, "bedrijf.instellingen")) {
       throw new GeenToegang("Enkel wie het bestand opgeladen heeft of een bedrijfsbeheerder kan het verwijderen.");
     }
     if (b.verwijderdOp) return;

@@ -42,8 +42,10 @@ export function DocumentenTabel({ documenten, soorten }: { documenten: DocumentR
 }
 
 /** Velden van een document (nieuw of wijzigen). */
-export function DocumentVelden({ waarde, soorten }: {
+export function DocumentVelden({ waarde, soorten, magVertrouwelijk }: {
   soorten: readonly Soort[];
+  /** Enkel een admin kan een document vertrouwelijk maken (en ziet vertrouwelijke documenten). */
+  magVertrouwelijk: boolean;
   waarde?: { titel: string; omschrijving: string | null; soort: string; hoofdstuk: string; vertrouwelijk: boolean; herzienTegen: string | null };
 }) {
   return (
@@ -67,10 +69,12 @@ export function DocumentVelden({ waarde, soorten }: {
         <input type="date" name="herzienTegen" defaultValue={waarde?.herzienTegen ?? ""} />
         <span className="uitleg">Een eigen herinneringsdatum. KIS legt geen wettelijke termijnen op.</span>
       </label>
-      <label className="vinkje">
-        <input type="checkbox" name="vertrouwelijk" value="ja" defaultChecked={!!waarde?.vertrouwelijk} />
-        <span>Vertrouwelijk <span className="uitleg">(enkel zichtbaar voor wie de bibliotheek beheert)</span></span>
-      </label>
+      {magVertrouwelijk && (
+        <label className="vinkje">
+          <input type="checkbox" name="vertrouwelijk" value="ja" defaultChecked={!!waarde?.vertrouwelijk} />
+          <span>Vertrouwelijk <span className="uitleg">(enkel zichtbaar voor admins)</span></span>
+        </label>
+      )}
     </>
   );
 }

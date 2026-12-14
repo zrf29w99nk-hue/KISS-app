@@ -70,14 +70,10 @@ export default async function Beheer({ searchParams }: { searchParams: Promise<{
       <h2>Nieuw bedrijf</h2>
       <ActieFormulier actie={nieuwBedrijf} knop="Bedrijf aanmaken">
         <label>Bedrijfsnaam<input name="bedrijfsnaam" required maxLength={200} /></label>
-        <label>E-mailadres eerste beheerder<input name="email" type="email" required /></label>
-        <label>Naam eerste beheerder (enkel voor een nieuw account)<input name="naam" maxLength={200} /></label>
-        <label>Rol
-          <select name="rol" defaultValue="bedrijfsadmin">
-            <option value="bedrijfsadmin">Bedrijfsadmin</option>
-            <option value="consultant">Consultant (met beheerrecht)</option>
-          </select>
-        </label>
+        <label>E-mailadres eerste admin<input name="email" type="email" required /></label>
+        <label>Naam eerste admin (enkel voor een nieuw account)<input name="naam" maxLength={200} /></label>
+        <input type="hidden" name="rol" value="admin" />
+        <p className="uitleg">De eerste gebruiker van een bedrijf is altijd admin. Die geeft daarna zelf anderen toegang.</p>
       </ActieFormulier>
 
       <h2>Activiteitenlog accounts</h2>

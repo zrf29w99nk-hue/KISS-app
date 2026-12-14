@@ -12,8 +12,8 @@ import { GeenToegangMelding } from "@/components/GeenToegang";
 export default async function BibliotheekInstellingen() {
   const ctx = await actiefBedrijf();
   if (!(await moduleBeschikbaar(ctx, "bibliotheek"))) return <GeenToegangMelding tekst={`De bibliotheek zit niet in het abonnement van ${ctx.bedrijf.naam}.`} />;
-  if (!heeftRecht(ctx.rol, "bibliotheek.instellingen")) {
-    return <GeenToegangMelding tekst="Enkel een bedrijfsadmin of gemachtigde consultant kan de instellingen van de bibliotheek wijzigen." />;
+  if (!heeftRecht(ctx, "bibliotheek.instellingen")) {
+    return <GeenToegangMelding tekst="Enkel een admin kan de instellingen van de bibliotheek wijzigen." />;
   }
   const soorten = await soortenVan(ctx);
   const b = ctx.bedrijf.id;

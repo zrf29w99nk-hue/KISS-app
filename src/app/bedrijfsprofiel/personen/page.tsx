@@ -12,11 +12,15 @@ import { PersoonVelden } from "./velden";
 /** Personen van het bedrijf, met hun lopende rollen. */
 export default async function Personen() {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
+  if (!heeftRecht(ctx, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
   const beheer = magProfielWijzigen(ctx);
   const [p, accounts] = await Promise.all([leesProfiel(ctx), beheer ? koppelbareAccounts(ctx) : Promise.resolve([])]);
   const actief = p.personen.filter((x) => !x.inactiefOp);
   const inactief = p.personen.filter((x) => x.inactiefOp);
+  const naamVan = (pid: string | null) => {
+    const q = pid ? p.personen.find((y) => y.id === pid) : undefined;
+    return q ? `${q.voornaam} ${q.achternaam}` : "";
+  };
   const gekoppeld = new Set(actief.map((x) => x.gebruikerId).filter(Boolean));
 
   return (
@@ -29,13 +33,14 @@ export default async function Personen() {
       </p>
       {actief.length === 0 ? <p className="melding">Nog geen personen.</p> : (
         <table className="tabel">
-          <thead><tr><th>Naam</th><th>Functie</th><th>Lopende rollen</th><th>Contact</th></tr></thead>
+          <thead><tr><th>Naam</th><th>Functie</th><th>Rapporteert aan</th><th>Lopende rollen</th><th>Contact</th></tr></thead>
           <tbody>
             {actief.map((x) => (
               <tr key={x.id}>
                 <td><Link href={`/bedrijfsprofiel/personen/${x.id}`}>{x.voornaam} {x.achternaam}</Link>
                   {x.gebruikerId && <> <span className="badge">KIS-account</span></>}</td>
                 <td>{x.functie}</td>
+                <td>{naamVan(x.rapporteertAanId)}</td>
                 <td>{p.toewijzingen.filter((t) => t.persoonId === x.id).map((t) => rolNaam(t.rol, t.omschrijving)).join(", ")}</td>
                 <td>{[x.email, x.telefoon].filter(Boolean).join(" · ")}</td>
               </tr>
@@ -49,7 +54,7 @@ export default async function Personen() {
           <summary>Persoon toevoegen</summary>
           <ActieFormulier actie={maakPersoonActie} knop="Toevoegen">
             <input type="hidden" name="bedrijfId" value={ctx.bedrijf.id} />
-            <PersoonVelden accounts={accounts.filter((a) => !gekoppeld.has(a.id))} />
+            <PersoonVelden accounts={accounts.filter((a) => !gekoppeld.has(a.id))} leidinggevenden={actief} />
           </ActieFormulier>
         </details>
       )}

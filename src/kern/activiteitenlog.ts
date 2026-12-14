@@ -9,7 +9,7 @@ import { and, desc, eq, inArray, isNull, lt } from "drizzle-orm";
 import { metBedrijf, metPlatform } from "@/db";
 import { activiteitLog, bestand, user } from "@/db/schema";
 import { vindModule } from "@/modules/registry";
-import { isRol, ROL_NAMEN } from "./rechten";
+import { NIVEAU_NAMEN, isNiveau, rolNaam } from "./rechten";
 import { vereisKisBeheerder, vereisRecht, type BedrijfsContext } from "./toegang";
 
 export const LOG_PAGINA = 100;
@@ -41,6 +41,7 @@ function verwijzingen(rijen: LogRij[]) {
     const gid = r.wijzigingen.gebruiker_id;
     if (gid && typeof gid.nieuw === "string") personen.add(gid.nieuw);
     if (r.tabel === "bestand" && r.objectId) bestanden.add(r.objectId);
+    if (r.tabel === "toegang_module" && r.objectId) personen.add(r.objectId.split("/")[0]);
     const bid = r.wijzigingen.bestand_id;
     if (bid && typeof bid.nieuw === "string") bestanden.add(bid.nieuw);
   }
@@ -94,13 +95,14 @@ const VELDNAMEN: Record<string, string> = {
   kis_beheerder: "KIS-beheerder", geblokkeerd: "geblokkeerd", wachtwoord_wijzigen: "moet wachtwoord wijzigen",
   ingetrokken_op: "ingetrokken op", verwijderd_op: "verwijderd op", beeindigd_op: "beëindigd op",
   te_bewaren: "te bewaren", fysiek_verwijderd_op: "fysiek verwijderd op",
+  rapporteert_aan_id: "rapporteert aan", module_slug: "module",
 };
 
 export function veldnaam(veld: string): string {
   return VELDNAMEN[veld] ?? veld.replaceAll("_", " ");
 }
 
-const rolNaam = (r: unknown) => (isRol(r) ? ROL_NAMEN[r] : String(r));
+
 const tekst = (w: unknown) => (w === null || w === undefined ? "leeg" : typeof w === "boolean" ? (w ? "ja" : "nee") : String(w));
 
 /** Eén zin die zegt wat er gebeurde. De details per veld toont het scherm apart. */
@@ -127,6 +129,12 @@ export function beschrijf(r: LogRij, c: LogContext): string {
       const m = vindModule(r.objectId ?? "");
       return `Module ${m?.naam ?? r.objectId} ${nieuw("actief") ? "aangezet" : "uitgezet"} in het abonnement`;
     }
+    case "toegang_module:toegevoegd":
+    case "toegang_module:gewijzigd": {
+      const [gid, slug] = (r.objectId ?? "").split("/");
+      const n = nieuw("niveau");
+      return `Module ${vindModule(slug ?? "")?.naam ?? slug} voor ${persoon(gid)}: ${isNiveau(n) ? NIVEAU_NAMEN[n] : tekst(n)}`;
+    }
     case "bestand:toegevoegd":
       return `Bestand opgeladen: ${tekst(nieuw("naam"))}`;
     case "bestand:gewijzigd":
@@ -152,6 +160,7 @@ export function beschrijf(r: LogRij, c: LogContext): string {
 export function toonWaarde(veld: string, waarde: unknown, c: LogContext): string {
   if (waarde === null || waarde === undefined) return "leeg";
   if (veld === "rol") return rolNaam(waarde);
+  if (veld === "niveau" && isNiveau(waarde)) return NIVEAU_NAMEN[waarde];
   if (veld === "gebruiker_id" && typeof waarde === "string") return c.namen.get(waarde) ?? waarde;
   if (veld === "bestand_id" && typeof waarde === "string") return c.bestanden.get(waarde) ?? waarde;
   if (typeof waarde === "string" && /^\d{4}-\d{2}-\d{2}T/.test(waarde)) {

@@ -10,7 +10,7 @@ import { LogboekLijst } from "@/components/LogboekLijst";
 
 export default async function Beginscherm() {
   const ctx = await actiefBedrijf();
-  const magInvoeren = heeftRecht(ctx.rol, "logboek.invoeren");
+  const magInvoeren = heeftRecht(ctx, "logboek.invoeren");
   const [recent, categorieen] = magInvoeren
     ? await Promise.all([lijstLogboek(ctx, { enkelEigen: true, limiet: 5 }), categorieenVan(ctx)])
     : [[], []];
@@ -36,7 +36,7 @@ export default async function Beginscherm() {
           {recent.length === 0
             ? <p className="uitleg">Je hebt nog niets ingevoerd.</p>
             : <LogboekLijst items={recent} categorieen={categorieen} metAuteur={false} />}
-          <p><Link href="/logboek">Naar het volledige logboek</Link></p>
+          <p><Link href="/logboek">{heeftRecht(ctx, "logboek.lezen") ? "Naar het volledige logboek" : "Al mijn logboekitems"}</Link></p>
         </section>
       )}
     </>

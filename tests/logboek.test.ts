@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { bereidDatabankVoor, maakTestAccount, metDatabank } from "./hulp";
 import { sluitDb } from "../src/db";
-import { kenToegangToe, KisFout, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker } from "../src/kern/toegang";
+import { kenToegangToe, KisFout, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker, zetModuleNiveaus } from "../src/kern/toegang";
 import { LokaleOpslag, zetOpslag } from "../src/kern/opslag";
 import { bestandVoorDownload, verwijderBestand } from "../src/kern/bestanden";
 import {
@@ -61,12 +61,14 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
     gewoneA2 = await maakTestAccount(c, "GewoneA2");
     prevA = await maakTestAccount(c, "PrevA");
     adminB = await maakTestAccount(c, "AdminB");
-    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).bedrijfId;
-    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "admin" } })).bedrijfId;
+    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "admin" } })).bedrijfId;
     const a = await ctx(adminA, A);
     await kenToegangToe(a, { email: gewoneA.email, rol: "gebruiker" });
     await kenToegangToe(a, { email: gewoneA2.email, rol: "gebruiker" });
-    await kenToegangToe(a, { email: prevA.email, rol: "preventiemedewerker" });
+    // Vroegere preventiemedewerker: gebruiker met logboek en bibliotheek op "bewerken".
+    await kenToegangToe(a, { email: prevA.email, rol: "gebruiker" });
+    await zetModuleNiveaus(a, prevA.id, { logboek: "bewerken", bibliotheek: "bewerken" });
   });
 
   afterAll(async () => { zetOpslag(undefined); await rm(map, { recursive: true, force: true }); await c?.end(); await sluitDb(); });
@@ -124,7 +126,7 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
     expect(b.nummer).toMatch(/-0001$/);
   });
 
-  it("iedereen ziet alle gewone items; een vertrouwelijk item enkel de auteur en verwerkers", async () => {
+  it("iedereen ziet alle gewone items; een vertrouwelijk item enkel de auteur en de admin", async () => {
     const geheim = await maakLogboekitem(await ctx(gewoneA2, A),
       { titel: "Ongeval Jan, snijwonde", vertrouwelijk: true }, [{ naam: "verslag.pdf", inhoud: PDF }]);
     const lijstA = await lijstLogboek(await ctx(gewoneA, A));
@@ -136,9 +138,11 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
     const bijlage = (await haalLogboekitem(await ctx(gewoneA2, A), geheim.id))!.bijlagen[0].bestandId;
     expect(await bestandVoorDownload(await ctx(gewoneA, A), bijlage)).toBeNull();
     expect(await bestandVoorDownload(await ctx(gewoneA2, A), bijlage)).not.toBeNull();
-    // Auteur, preventiemedewerker en admin zien het wel.
+    // Auteur en admin zien het wel; wie het logboek bewerkt maar geen admin is, niet (BESLIST 14/12/2026).
     expect((await haalLogboekitem(await ctx(gewoneA2, A), geheim.id))?.vertrouwelijk).toBe(true);
-    expect(await haalLogboekitem(await ctx(prevA, A), geheim.id)).not.toBeNull();
+    expect(await haalLogboekitem(await ctx(prevA, A), geheim.id)).toBeNull();
+    expect(await bestandVoorDownload(await ctx(prevA, A), bijlage)).toBeNull();
+    expect(await haalLogboekitem(await ctx(adminA, A), geheim.id)).not.toBeNull();
     expect((await lijstLogboek(await ctx(adminA, A))).some((i) => i.id === geheim.id)).toBe(true);
   });
 
@@ -147,7 +151,7 @@ describe.skipIf(!metDatabank)("logboek (databank)", () => {
     expect(await haalLogboekitem(await ctx(gewoneA, A), r.id)).not.toBeNull();
     await wijzigLogboekitem(await ctx(gewoneA2, A), r.id, { titel: "Eerst gewoon", vertrouwelijk: true });
     expect(await haalLogboekitem(await ctx(gewoneA, A), r.id)).toBeNull();
-    await wijzigLogboekitem(await ctx(prevA, A), r.id, { titel: "Eerst gewoon", vertrouwelijk: false });
+    await wijzigLogboekitem(await ctx(adminA, A), r.id, { titel: "Eerst gewoon", vertrouwelijk: false });
     expect(await haalLogboekitem(await ctx(gewoneA, A), r.id)).not.toBeNull();
   });
 

@@ -14,7 +14,7 @@ const tijd = (d: Date) => d.toLocaleString("nl-BE", { timeZone: "Europe/Brussels
  */
 export default async function BestandenTest() {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "bedrijf.instellingen")) {
+  if (!heeftRecht(ctx, "bedrijf.instellingen")) {
     return <GeenToegangMelding tekst="Deze testpagina is enkel voor een bedrijfsadmin of een gemachtigde consultant." />;
   }
   const bestanden = await lijstBestanden(ctx, { metVerwijderd: true });

@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { bereidDatabankVoor, maakTestAccount, metDatabank } from "./hulp";
 import { sluitDb } from "../src/db";
-import { kenToegangToe, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker } from "../src/kern/toegang";
+import { kenToegangToe, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker, zetModuleNiveaus } from "../src/kern/toegang";
 import { LokaleOpslag, zetOpslag } from "../src/kern/opslag";
 import { bestandVoorDownload } from "../src/kern/bestanden";
 import { haalLogboekitem, lijstLogboek, maakLogboekitem, wijzigLogboekitem, voegBijlagenToe } from "../src/kern/logboek";
@@ -129,12 +129,14 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
     gewoneA2 = await maakTestAccount(c, "GewoneA2");
     prevA = await maakTestAccount(c, "PrevA");
     adminB = await maakTestAccount(c, "AdminB");
-    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).bedrijfId;
-    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "admin" } })).bedrijfId;
+    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "admin" } })).bedrijfId;
     const a = await ctx(adminA, A);
     await kenToegangToe(a, { email: gewoneA.email, rol: "gebruiker" });
     await kenToegangToe(a, { email: gewoneA2.email, rol: "gebruiker" });
-    await kenToegangToe(a, { email: prevA.email, rol: "preventiemedewerker" });
+    // Vroegere preventiemedewerker: gebruiker met logboek en bibliotheek op "bewerken".
+    await kenToegangToe(a, { email: prevA.email, rol: "gebruiker" });
+    await zetModuleNiveaus(a, prevA.id, { logboek: "bewerken", bibliotheek: "bewerken" });
   });
 
   afterAll(async () => { zetOpslag(undefined); await rm(map, { recursive: true, force: true }); await c?.end(); await sluitDb(); });
@@ -238,7 +240,7 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
 
   it("automatisch gearchiveerde achterstand blijft in de jaarcijfers", async () => {
     const beheer = await maakTestAccount(c, "AdminD");
-    const D = (await maakBedrijf(beheerder.id, { naam: "Bedrijf D", beheerder: { email: beheer.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    const D = (await maakBedrijf(beheerder.id, { naam: "Bedrijf D", beheerder: { email: beheer.email, rol: "admin" } })).bedrijfId;
     const a = await ctx(beheer, D);
     const r = await maakLogboekitem(a, { titel: "Vergeten melding" });
     await verouder(r.id, 380); // ingevoerd 380 dagen geleden: termijn verstreek 15 dagen geleden
@@ -251,9 +253,10 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
       .rejects.toThrow(/activiteit_na_registratie/);
   });
 
-  it("archieftermijn: preventiemedewerker en admin, niet de gewone gebruiker; binnen grenzen; kortere termijn geldt meteen", async () => {
+  it("archieftermijn: enkel admin (ook niet wie het logboek bewerkt); binnen grenzen; kortere termijn geldt meteen", async () => {
     await expect(wijzigArchieftermijn(await ctx(gewoneA, A), 180)).rejects.toThrow(/geen toegang/i);
-    await wijzigArchieftermijn(await ctx(prevA, A), 400);
+    await expect(wijzigArchieftermijn(await ctx(prevA, A), 180)).rejects.toThrow(/geen toegang/i);
+    await wijzigArchieftermijn(await ctx(adminA, A), 400);
     expect((await logboekInstellingen(await ctx(gewoneA, A))).archiefNaDagen).toBe(400);
     await expect(wijzigArchieftermijn(await ctx(adminA, A), 5)).rejects.toThrow(/tussen/);
     const r = await maakLogboekitem(await ctx(gewoneA, A), { titel: "Halfjaar stil" });
@@ -372,7 +375,7 @@ describe.skipIf(!metDatabank)("logboek verwerking (databank)", () => {
 
   it("jaarcijfers: kloppen op een gekende set, archiveren verandert de achterstand niet", async () => {
     const beheer = await maakTestAccount(c, "AdminC");
-    const C = (await maakBedrijf(beheerder.id, { naam: "Bedrijf C", beheerder: { email: beheer.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    const C = (await maakBedrijf(beheerder.id, { naam: "Bedrijf C", beheerder: { email: beheer.email, rol: "admin" } })).bedrijfId;
     const a = await ctx(beheer, C);
     const jaar = huidigJaar();
     const [i1, i2, i3, i4] = await Promise.all(["Eén", "Twee", "Drie", "Vier"].map((t) => maakLogboekitem(a, { titel: t })));

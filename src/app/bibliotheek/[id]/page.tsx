@@ -26,7 +26,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
   const { id } = await params;
   const ctx = await actiefBedrijf();
   if (!(await moduleBeschikbaar(ctx, "bibliotheek"))) return <GeenToegangMelding tekst={`De bibliotheek zit niet in het abonnement van ${ctx.bedrijf.naam}.`} />;
-  if (!heeftRecht(ctx.rol, "bibliotheek.lezen")) return <GeenToegangMelding tekst="Je hebt geen toegang tot de bibliotheek." />;
+  if (!heeftRecht(ctx, "bibliotheek.lezen")) return <GeenToegangMelding tekst="Je hebt geen toegang tot de bibliotheek." />;
   // Bestaat niet in dit bedrijf of niet zichtbaar voor jou: in beide gevallen "niet gevonden".
   const [d, soorten] = await Promise.all([haalDocument(ctx, id), soortenVan(ctx)]);
   if (!d) notFound();
@@ -146,7 +146,7 @@ export default async function DocumentDetail({ params }: { params: Promise<{ id:
             <ActieFormulier actie={wijzigDocumentActie} knop="Bewaren">
               <input type="hidden" name="bedrijfId" value={b} />
               <input type="hidden" name="documentId" value={d.id} />
-              <DocumentVelden waarde={d} soorten={soorten} />
+              <DocumentVelden waarde={d} soorten={soorten} magVertrouwelijk={heeftRecht(ctx, "vertrouwelijk.lezen")} />
             </ActieFormulier>
           </details>
 

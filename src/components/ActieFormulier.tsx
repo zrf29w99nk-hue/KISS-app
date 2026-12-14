@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import type { ActieStaat } from "@/app/acties";
 
 /**
@@ -8,17 +8,30 @@ import type { ActieStaat } from "@/app/acties";
  * De server controleert alles opnieuw; dit formulier is enkel de invoer.
  */
 export function ActieFormulier({
-  actie, knop, children, className, gevaar,
+  actie, knop, children, className, gevaar, behoudInvoer,
 }: {
   actie: (staat: ActieStaat | null, fd: FormData) => Promise<ActieStaat>;
   knop: string;
   children?: React.ReactNode;
   className?: string;
   gevaar?: boolean;
+  /**
+   * Keuzes laten staan na bewaren. Standaard maakt React het formulier na een
+   * serveractie leeg (terug naar de beginwaarden van vóór het bewaren), wat bij
+   * keuzelijsten met de bewaarde instelling een verkeerde waarde toont.
+   */
+  behoudInvoer?: boolean;
 }) {
   const [staat, verstuur, bezig] = useActionState(actie, null);
+  const bijVersturen = behoudInvoer
+    ? (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        startTransition(() => verstuur(fd));
+      }
+    : undefined;
   return (
-    <form action={verstuur} className={className ?? "formulier"}>
+    <form action={behoudInvoer ? undefined : verstuur} onSubmit={bijVersturen} className={className ?? "formulier"}>
       {children}
       <button type="submit" disabled={bezig} className={gevaar ? "knop knop-gevaar" : "knop"}>
         {bezig ? "Even geduld…" : knop}

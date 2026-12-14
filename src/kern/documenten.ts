@@ -14,8 +14,9 @@
  * - Zichtbaarheid: iedereen met "bibliotheek.lezen" ziet de geldende versie
  *   van niet-vertrouwelijke, niet-vervallen documenten (BESLIST door Rob,
  *   2026-12-14: enkel de geldende, geen vervangen versies).
- *   Wie "bibliotheek.beheren" heeft, ziet alles: concepten, geschrapte
- *   versies, vertrouwelijke en vervallen documenten.
+ *   Wie "bibliotheek.beheren" heeft, ziet ook concepten, geschrapte versies
+ *   en vervallen documenten. Vertrouwelijke documenten ziet en maakt enkel
+ *   wie "vertrouwelijk.lezen" heeft (admin, BESLIST door Rob 2026-12-14).
  *
  * Elke functie controleert zelf de rechten; schermen roepen enkel deze functies aan.
  */
@@ -36,7 +37,14 @@ export const EIGENAAR_VERSIE = "document_versie";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function magBibliotheekBeheren(ctx: BedrijfsContext): boolean {
-  return heeftRecht(ctx.rol, "bibliotheek.beheren");
+  return heeftRecht(ctx, "bibliotheek.beheren");
+}
+
+/** Vertrouwelijk markeren kan enkel wie vertrouwelijke documenten ook mag zien. */
+function vereisVertrouwelijkRecht(ctx: BedrijfsContext, vertrouwelijk: boolean) {
+  if (vertrouwelijk && !heeftRecht(ctx, "vertrouwelijk.lezen")) {
+    throw new KisFout("Enkel een admin kan een document vertrouwelijk maken.");
+  }
 }
 
 /** Vertaalt databankweigeringen van dit hoofdstuk naar een begrijpelijke boodschap. */
@@ -56,11 +64,13 @@ const geldendeVersieSql = sql<number | null>`(select max(v.versienummer) from do
 
 /**
  * Filter "mag dit document zien", bovenop de bedrijfsfilter. Zonder
- * beheerrecht: niet vertrouwelijk, niet vervallen en minstens één definitieve versie.
+ * beheerrecht: niet vervallen en minstens één definitieve versie. Vertrouwelijke
+ * documenten enkel met "vertrouwelijk.lezen" (admin, BESLIST door Rob 2026-12-14).
  */
 function zichtbaar(ctx: BedrijfsContext): SQL | undefined {
-  if (magBibliotheekBeheren(ctx)) return undefined;
-  return and(eq(document.vertrouwelijk, false), isNull(document.vervallenOp), sql`${geldendeVersieSql} is not null`);
+  const vertrouwelijk = heeftRecht(ctx, "vertrouwelijk.lezen") ? undefined : eq(document.vertrouwelijk, false);
+  if (magBibliotheekBeheren(ctx)) return vertrouwelijk;
+  return and(vertrouwelijk, isNull(document.vervallenOp), sql`${geldendeVersieSql} is not null`);
 }
 
 async function leesDocument(tx: Tx, ctx: BedrijfsContext, id: string, vergrendel = false) {
@@ -114,6 +124,7 @@ export async function maakDocument(
 ): Promise<{ id: string; nummer: string }> {
   vereisRecht(ctx, "bibliotheek.beheren");
   const g = controleerDocument(invoer); // eerst: zonder geldige gegevens wordt ook geen bestand opgeslagen
+  vereisVertrouwelijkRecht(ctx, g.vertrouwelijk);
   controleerWijziging(opties.wijziging);
   controleerVersielabel(opties.versielabel);
   const b = vereisBestand(inhoud);
@@ -179,6 +190,7 @@ export function schrapConcept(ctx: BedrijfsContext, versieId: string) {
 export async function wijzigDocument(ctx: BedrijfsContext, id: string, invoer: DocumentInvoer) {
   vereisRecht(ctx, "bibliotheek.beheren");
   const g = controleerDocument(invoer);
+  vereisVertrouwelijkRecht(ctx, g.vertrouwelijk);
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const d = await leesDocument(tx, ctx, id, true);
     if (!d) throw new KisFout("Onbekend document.");
@@ -326,6 +338,6 @@ export async function haalDocument(ctx: BedrijfsContext, id: string) {
  * dezelfde zichtbaarheidsregels; er bestaat geen kopie.
  */
 export async function documentenVanHoofdstuk(ctx: BedrijfsContext, hoofdstuk: string) {
-  if (!heeftRecht(ctx.rol, "bibliotheek.lezen")) throw new GeenToegang();
+  if (!heeftRecht(ctx, "bibliotheek.lezen")) throw new GeenToegang();
   return lijstDocumenten(ctx, { hoofdstuk, weergave: "alles" });
 }

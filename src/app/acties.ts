@@ -11,7 +11,8 @@ import {
   BEDRIJF_COOKIE, contextVoorActie, foutBoodschap, huidigeGebruiker, leesSessie, leesSessieVers,
 } from "@/kern/sessie";
 import {
-  kenToegangToe, laadBedrijfsContext, maakBedrijf, trekToegangIn, vereisRecht, wijzigRol, zetModule,
+  kenToegangToe, laadBedrijfsContext, maakBedrijf, neemRechtenOver, persoonVoorGebruiker, trekToegangIn, vereisRecht, wijzigRol,
+  zetModule, zetModuleNiveaus,
 } from "@/kern/toegang";
 import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand, type NieuwBestand } from "@/kern/bestanden";
 import { maakLogboekitem, verwijderBijlage, voegBijlagenToe, wijzigLogboekitem } from "@/kern/logboek";
@@ -147,6 +148,38 @@ export async function intrekken(_: ActieStaat | null, fd: FormData): Promise<Act
   } catch (e) { return { fout: foutBoodschap(e) }; }
   revalidatePath("/instellingen");
   return { ok: "Toegang ingetrokken." };
+}
+
+/** Moduleniveaus van één gebruiker (velden niveau_<module>). */
+export async function bewaarModuleNiveaus(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    const niveaus: Record<string, string> = {};
+    for (const [k, v] of fd.entries()) if (k.startsWith("niveau_")) niveaus[k.slice(7)] = String(v);
+    await zetModuleNiveaus(ctx, tekst(fd, "gebruikerId"), niveaus);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/", "layout");
+  return { ok: "Modules bewaard." };
+}
+
+export async function rechtenOvernemen(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await neemRechtenOver(ctx, tekst(fd, "gebruikerId"), tekst(fd, "vanGebruikerId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/", "layout");
+  return { ok: "Rechten overgenomen." };
+}
+
+/** Maakt (indien nodig) de persoon in het bedrijfsprofiel aan en opent die, om functie en leidinggevende in te vullen. */
+export async function persoonVanGebruiker(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let id: string;
+  try {
+    const ctx = await contextVoorActie(fd);
+    id = await persoonVoorGebruiker(ctx, tekst(fd, "gebruikerId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  revalidatePath("/", "layout");
+  redirect(`/bedrijfsprofiel/personen/${id}`);
 }
 
 /* ---------- KIS-beheer ---------- */
@@ -397,6 +430,7 @@ export async function hefEenheidOpActie(_: ActieStaat | null, fd: FormData): Pro
 const persoonUit = (fd: FormData) => ({
   voornaam: tekst(fd, "voornaam"), achternaam: tekst(fd, "achternaam"), functie: tekst(fd, "functie"),
   email: tekst(fd, "email"), telefoon: tekst(fd, "telefoon"), gebruikerId: tekst(fd, "gebruikerId"),
+  rapporteertAanId: tekst(fd, "rapporteertAanId"),
 });
 
 export async function maakPersoonActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {

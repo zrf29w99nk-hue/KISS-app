@@ -7,10 +7,11 @@
  * - Bij snelle invoer geen verantwoordelijke, deadline, prioriteit of bestemming.
  * - Bijlagen zijn gewone bestanden met een bestandsgebruik "logboekitem":
  *   één keer opgeslagen, niet gekopieerd.
- * - Zichtbaarheid (BESLIST door Rob, 2026-12-08): iedereen met toegang tot
- *   het bedrijf ziet alle logboekitems, behalve vertrouwelijke. Een
- *   vertrouwelijk item ziet enkel de auteur en wie "logboek.vertrouwelijk_lezen"
- *   heeft (preventiemedewerker, bedrijfsadmin, consultant).
+ * - Zichtbaarheid (BESLIST door Rob, 2026-12-08 en 2026-12-14): wie de module
+ *   logboek mag zien, ziet alle logboekitems, behalve vertrouwelijke. Een
+ *   vertrouwelijk item ziet enkel de auteur en wie "vertrouwelijk.lezen"
+ *   heeft (admin). Wie het logboek niet mag zien, kan wel snel invoeren en
+ *   ziet dan enkel de eigen items.
  * - Aanvullen: wie "logboek.verwerken" heeft, altijd; de auteur zelf zolang het
  *   item de status Nieuw heeft.
  * - Stap 4 (verwerking, archief, verwijderen, historiek): zie logboek-verwerking.ts.
@@ -51,19 +52,19 @@ function controleerBijlagen(bijlagen: NieuwBestand[]) {
 }
 
 export function magVertrouwelijkZien(ctx: BedrijfsContext): boolean {
-  return heeftRecht(ctx.rol, "logboek.vertrouwelijk_lezen");
+  return heeftRecht(ctx, "vertrouwelijk.lezen");
 }
 
 export function magVerwerken(ctx: BedrijfsContext): boolean {
-  return heeftRecht(ctx.rol, "logboek.verwerken");
+  return heeftRecht(ctx, "logboek.verwerken");
 }
 
 interface ItemStaat { aangemaaktDoor: string; status: string; gearchiveerdOp: Date | null; verwijderdOp: Date | null }
 
 export function magAanvullen(ctx: BedrijfsContext, item: ItemStaat): boolean {
   if (item.gearchiveerdOp || item.verwijderdOp) return false;
-  if (heeftRecht(ctx.rol, "logboek.verwerken")) return true;
-  return heeftRecht(ctx.rol, "logboek.invoeren") && item.aangemaaktDoor === ctx.gebruiker.id && item.status === "nieuw";
+  if (heeftRecht(ctx, "logboek.verwerken")) return true;
+  return heeftRecht(ctx, "logboek.invoeren") && item.aangemaaktDoor === ctx.gebruiker.id && item.status === "nieuw";
 }
 
 /**
@@ -74,7 +75,7 @@ export function magAanvullen(ctx: BedrijfsContext, item: ItemStaat): boolean {
 export function magVerwijderen(ctx: BedrijfsContext, item: ItemStaat): boolean {
   if (item.verwijderdOp) return false;
   if (magVerwerken(ctx)) return true;
-  return heeftRecht(ctx.rol, "logboek.invoeren") && item.aangemaaktDoor === ctx.gebruiker.id
+  return heeftRecht(ctx, "logboek.invoeren") && item.aangemaaktDoor === ctx.gebruiker.id
     && item.status === "nieuw" && !item.gearchiveerdOp;
 }
 
@@ -83,9 +84,12 @@ export function magVerwijderen(ctx: BedrijfsContext, item: ItemStaat): boolean {
  * zijn enkel zichtbaar voor verwerkers en enkel als daar om gevraagd wordt.
  */
 export function zichtbaar(ctx: BedrijfsContext, opties: { metVerwijderd?: boolean } = {}): SQL | undefined {
-  const vertrouwelijk = magVertrouwelijkZien(ctx)
-    ? undefined
-    : or(eq(logboekitem.vertrouwelijk, false), eq(logboekitem.aangemaaktDoor, ctx.gebruiker.id));
+  // Zonder "logboek.lezen" (module logboek niet zichtbaar): enkel de eigen items (snelle invoer).
+  const vertrouwelijk = !heeftRecht(ctx, "logboek.lezen")
+    ? eq(logboekitem.aangemaaktDoor, ctx.gebruiker.id)
+    : magVertrouwelijkZien(ctx)
+      ? undefined
+      : or(eq(logboekitem.vertrouwelijk, false), eq(logboekitem.aangemaaktDoor, ctx.gebruiker.id));
   const verwijderd = opties.metVerwijderd && magVerwerken(ctx) ? undefined : isNull(logboekitem.verwijderdOp);
   return and(vertrouwelijk, verwijderd);
 }

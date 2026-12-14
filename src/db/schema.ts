@@ -442,8 +442,14 @@ export const persoon = pgTable("persoon", {
   /** Niet meer actief in het bedrijf (bv. uit dienst). Enkel een markering. */
   inactiefOp: timestamp("inactief_op", { withTimezone: true }),
   inactiefDoor: text("inactief_door").references(() => user.id, { onDelete: "restrict" }),
+  /**
+   * Rechtstreekse leidinggevende (persoon van hetzelfde bedrijf). Basis voor
+   * het organigram. BESLIST door Rob (2026-12-14).
+   */
+  rapporteertAanId: uuid("rapporteert_aan_id"),
 }, (t) => [
   unique("persoon_id_bedrijf").on(t.id, t.bedrijfId),
+  foreignKey({ name: "persoon_rapporteert_aan_fk", columns: [t.rapporteertAanId, t.bedrijfId], foreignColumns: [t.id, t.bedrijfId] }).onDelete("restrict"),
   uniqueIndex("persoon_een_account").on(t.bedrijfId, t.gebruikerId).where(sql`${t.gebruikerId} is not null and ${t.inactiefOp} is null`),
   index("persoon_bedrijf_idx").on(t.bedrijfId, t.achternaam),
 ]);
@@ -584,3 +590,21 @@ export const documentSoort = pgTable("document_soort", {
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
   gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
 }, (t) => [primaryKey({ columns: [t.bedrijfId, t.code] })]);
+
+/* ---------- Vereenvoudigd rechtenmodel (2026-12-14) ---------- */
+
+/**
+ * Niveau per gebruiker per module: geen (niet zichtbaar), zien of bewerken.
+ * BESLIST door Rob (2026-12-14): twee rollen (admin en gebruiker); een admin
+ * heeft automatisch alles, voor een gebruiker bepaalt de admin per module wat
+ * hij of zij mag. Per bedrijf en account (niet per toegangsrij), zodat de
+ * instellingen een heruitnodiging overleven. Nooit verwijderen: "geen" zetten.
+ */
+export const toegangModule = pgTable("toegang_module", {
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  gebruikerId: text("gebruiker_id").notNull().references(() => user.id, { onDelete: "restrict" }),
+  moduleSlug: text("module_slug").notNull(),
+  niveau: text("niveau").notNull(),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [primaryKey({ columns: [t.bedrijfId, t.gebruikerId, t.moduleSlug] })]);
