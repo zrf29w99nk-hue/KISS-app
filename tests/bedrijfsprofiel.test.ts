@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type postgres from "postgres";
 import { bereidDatabankVoor, maakTestAccount, metDatabank } from "./hulp";
 import { sluitDb } from "../src/db";
-import { kenToegangToe, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker } from "../src/kern/toegang";
+import { kenToegangToe, laadBedrijfsContext, maakBedrijf, type BedrijfsContext, type Gebruiker, zetModuleNiveaus } from "../src/kern/toegang";
 import {
   categorieCode, isActieveToewijzing, normaliseerNace, normaliseerOndernemingsnummer, toonOndernemingsnummer,
 } from "../src/kern/profiel-regels";
@@ -18,7 +18,6 @@ import {
 } from "../src/kern/logboek-categorieen";
 import { haalLogboekitem, maakLogboekitem, wijzigLogboekitem } from "../src/kern/logboek";
 import { KisFout } from "../src/kern/fouten";
-import { heeftRecht, ROLLEN } from "../src/kern/rechten";
 
 /* ------------------------------------------------------------------ */
 
@@ -53,13 +52,6 @@ describe("profielregels zonder databank", () => {
     expect(isActieveToewijzing({ van: "2026-07-01", tot: null }, "2026-06-01")).toBe(false);
   });
 
-  it("iedereen mag het profiel bekijken; enkel beheerders wijzigen", () => {
-    for (const rol of ROLLEN) {
-      expect(heeftRecht(rol, "bedrijfsprofiel.lezen")).toBe(true);
-      expect(heeftRecht(rol, "bedrijf.instellingen")).toBe(rol === "bedrijfsadmin" || rol === "consultant");
-      expect(heeftRecht(rol, "logboek.categorieen")).toBe(rol === "bedrijfsadmin" || rol === "consultant");
-    }
-  });
 
   it("boom van eenheden: vestigingen bovenaan, afdelingen eronder", () => {
     const boom = eenheidBoom([
@@ -92,11 +84,13 @@ describe.skipIf(!metDatabank)("bedrijfsprofiel en categorieën (databank)", () =
     gewoneA = await maakTestAccount(c, "GewoneA");
     prevA = await maakTestAccount(c, "PrevA");
     adminB = await maakTestAccount(c, "AdminB");
-    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).bedrijfId;
-    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "admin" } })).bedrijfId;
+    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "admin" } })).bedrijfId;
     const a = await ctx(adminA, A);
     await kenToegangToe(a, { email: gewoneA.email, rol: "gebruiker" });
-    await kenToegangToe(a, { email: prevA.email, rol: "preventiemedewerker" });
+    // Vroegere preventiemedewerker: gebruiker met logboek en bibliotheek op "bewerken".
+    await kenToegangToe(a, { email: prevA.email, rol: "gebruiker" });
+    await zetModuleNiveaus(a, prevA.id, { logboek: "bewerken", bibliotheek: "bewerken" });
   });
 
   afterAll(async () => { await c?.end(); await sluitDb(); });
@@ -104,7 +98,7 @@ describe.skipIf(!metDatabank)("bedrijfsprofiel en categorieën (databank)", () =
   /* ---------- Identiteit ---------- */
 
   it("identiteit: enkel beheerders wijzigen, het activiteitenlog bewaart oud en nieuw", async () => {
-    await expect(wijzigIdentiteit(await ctx(gewoneA, A), { naam: "Nep" })).rejects.toThrow(/bedrijfsadmin/);
+    await expect(wijzigIdentiteit(await ctx(gewoneA, A), { naam: "Nep" })).rejects.toThrow(/niet wijzigen/);
     await wijzigIdentiteit(await ctx(adminA, A), {
       naam: "Bedrijf A", vennootschapsvorm: "BV", ondernemingsnummer: "0123.456.749", adresGemeente: "Sint-Truiden",
       website: "www.voorbeeld.be", email: "Info@Voorbeeld.be",
@@ -185,7 +179,7 @@ describe.skipIf(!metDatabank)("bedrijfsprofiel en categorieën (databank)", () =
     expect(new Set(na.toewijzingen.filter((t) => t.persoonId === jan).map((t) => t.persoonNaam))).toEqual(new Set(["Jan Peeters-Claes"]));
 
     // Gewone gebruiker kan niets wijzigen.
-    await expect(kenRolToe(await ctx(gewoneA, A), { persoonId: jan, rol: "vertrouwenspersoon" })).rejects.toThrow(/bedrijfsadmin/);
+    await expect(kenRolToe(await ctx(gewoneA, A), { persoonId: jan, rol: "vertrouwenspersoon" })).rejects.toThrow(/niet wijzigen/);
   });
 
   it("rollen beëindigen bewaart de historiek; niet-actief pas zonder lopende rollen", async () => {

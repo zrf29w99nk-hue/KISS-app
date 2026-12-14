@@ -38,7 +38,7 @@ function Velden({ e }: { e?: Eenheid }) {
 /** Vestigingen en afdelingen: expliciete boom, opheffen in plaats van verwijderen. */
 export default async function Eenheden() {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
+  if (!heeftRecht(ctx, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
   const p = await leesProfiel(ctx);
   const beheer = magProfielWijzigen(ctx);
   const id = ctx.bedrijf.id;

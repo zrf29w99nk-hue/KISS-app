@@ -14,7 +14,7 @@ import { PersoonVelden } from "../velden";
 export default async function PersoonDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
+  if (!heeftRecht(ctx, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
   const x = await haalPersoon(ctx, id);
   if (!x) notFound();
   const beheer = magProfielWijzigen(ctx);
@@ -25,6 +25,8 @@ export default async function PersoonDetail({ params }: { params: Promise<{ id: 
   const lopend = x.toewijzingen.filter((t) => t.tot === null || t.tot >= vandaag());
   const afgelopen = x.toewijzingen.filter((t) => !lopend.includes(t));
   const eenheden = p.eenheden.filter((e) => !e.opgehevenOp);
+  const leidinggevende = x.rapporteertAanId ? p.personen.find((q) => q.id === x.rapporteertAanId) : undefined;
+  const medewerkers = p.personen.filter((q) => q.rapporteertAanId === x.id && !q.inactiefOp);
   const voor = (eid: string | null) => (eid ? eenheidPad(eid, p.eenheden) : "Heel het bedrijf");
 
   return (
@@ -34,6 +36,12 @@ export default async function PersoonDetail({ params }: { params: Promise<{ id: 
       <h1>{x.voornaam} {x.achternaam} {!actief && <span className="badge badge-archief">Niet meer actief</span>}</h1>
       <dl className="kenmerken">
         <dt>Functie</dt><dd>{x.functie || <span className="uitleg">Niet ingevuld</span>}</dd>
+        <dt>Rapporteert aan</dt><dd>{leidinggevende
+          ? <Link href={`/bedrijfsprofiel/personen/${leidinggevende.id}`}>{leidinggevende.voornaam} {leidinggevende.achternaam}</Link>
+          : <span className="uitleg">Niemand</span>}</dd>
+        {medewerkers.length > 0 && <><dt>Rapporteren aan {x.voornaam}</dt><dd>{medewerkers.map((m, i) => (
+          <span key={m.id}>{i > 0 && ", "}<Link href={`/bedrijfsprofiel/personen/${m.id}`}>{m.voornaam} {m.achternaam}</Link></span>
+        ))}</dd></>}
         <dt>E-mail</dt><dd>{x.email || <span className="uitleg">Niet ingevuld</span>}</dd>
         <dt>Telefoon</dt><dd>{x.telefoon || <span className="uitleg">Niet ingevuld</span>}</dd>
         <dt>KIS-account</dt><dd>{x.account ? `${x.account.naam} (${x.account.email})` : <span className="uitleg">Geen</span>}</dd>
@@ -116,7 +124,8 @@ export default async function PersoonDetail({ params }: { params: Promise<{ id: 
               <ActieFormulier actie={wijzigPersoonActie} knop="Bewaren">
                 <input type="hidden" name="bedrijfId" value={b} />
                 <input type="hidden" name="persoonId" value={x.id} />
-                <PersoonVelden persoon={x} accounts={accounts.filter((a) => !anderGekoppeld.has(a.id))} />
+                <PersoonVelden persoon={x} accounts={accounts.filter((a) => !anderGekoppeld.has(a.id))}
+                  leidinggevenden={p.personen.filter((q) => q.id !== x.id && !q.inactiefOp)} />
               </ActieFormulier>
             </details>
           )}

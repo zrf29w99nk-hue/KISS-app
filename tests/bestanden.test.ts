@@ -63,8 +63,8 @@ describe.skipIf(!metDatabank)("bestandsopslag (databank)", () => {
     gewoneA = await maakTestAccount(c, "GewoneA");
     gewoneA2 = await maakTestAccount(c, "GewoneA2");
     adminB = await maakTestAccount(c, "AdminB");
-    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).bedrijfId;
-    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "bedrijfsadmin" } })).bedrijfId;
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "admin" } })).bedrijfId;
+    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: adminB.email, rol: "admin" } })).bedrijfId;
     await kenToegangToe(await ctx(adminA, A), { email: gewoneA.email, rol: "gebruiker" });
     await kenToegangToe(await ctx(adminA, A), { email: gewoneA2.email, rol: "gebruiker" });
   });

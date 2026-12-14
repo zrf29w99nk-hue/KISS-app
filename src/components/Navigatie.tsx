@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MODULES, statusLabel } from "@/modules/registry";
 import { leesActiefBedrijf, leesSessie } from "@/kern/sessie";
-import { actieveModules } from "@/kern/toegang";
+import { zichtbareModules } from "@/kern/toegang";
 import { heeftRecht } from "@/kern/rechten";
 
 /**
@@ -12,7 +12,7 @@ export async function Navigatie() {
   const g = await leesSessie();
   if (!g) return <nav className="nav" aria-label="Hoofdstukken" />;
   const ctx = await leesActiefBedrijf();
-  const modules = ctx ? await actieveModules(ctx) : new Set<string>();
+  const modules = ctx ? await zichtbareModules(ctx) : new Set<string>();
   const fase1 = MODULES.filter((m) => m.fase === 1 && modules.has(m.slug));
   const fase2 = MODULES.filter((m) => m.fase === 2);
   return (
@@ -31,11 +31,11 @@ export async function Navigatie() {
           {fase2.map((m) => (
             <span key={m.slug} className="nav-item nav-later">{m.naam}</span>
           ))}
-          {heeftRecht(ctx.rol, "bedrijf.instellingen") && (
+          {heeftRecht(ctx, "bedrijf.instellingen") && (
             <>
               <p className="nav-kop">Beheer</p>
               <Link href="/instellingen" className="nav-item">Bedrijfsinstellingen</Link>
-              {heeftRecht(ctx.rol, "bedrijf.activiteitenlog") && (
+              {heeftRecht(ctx, "bedrijf.activiteitenlog") && (
                 <Link href="/instellingen/activiteitenlog" className="nav-item">Activiteitenlog</Link>
               )}
               <Link href="/instellingen/bestanden" className="nav-item">

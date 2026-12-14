@@ -14,8 +14,8 @@ import { soortenVan } from "@/kern/document-soorten";
 /** Bedrijfsprofiel deel I: overzicht, identiteit, NACE-codes en "wie doet wat". */
 export default async function Bedrijfsprofiel() {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
-  const toonDocumenten = heeftRecht(ctx.rol, "bibliotheek.lezen");
+  if (!heeftRecht(ctx, "bedrijfsprofiel.lezen")) return <GeenToegangMelding />;
+  const toonDocumenten = heeftRecht(ctx, "bibliotheek.lezen");
   const [p, basisdocumenten, soorten] = await Promise.all([
     leesProfiel(ctx), toonDocumenten ? documentenVanHoofdstuk(ctx, "bedrijfsprofiel") : Promise.resolve([]),
     toonDocumenten ? soortenVan(ctx) : Promise.resolve([]),
@@ -34,7 +34,7 @@ export default async function Bedrijfsprofiel() {
       <ProfielTabs actief="overzicht" />
       <p className="uitleg">
         De centrale bron voor de gegevens van {b.naam}. Andere hoofdstukken tonen deze gegevens, ze kopiëren ze niet.
-        {beheer ? " Jij kan het profiel wijzigen." : " Enkel een bedrijfsadmin of gemachtigde consultant kan het profiel wijzigen."}
+        {beheer ? " Jij kan het profiel wijzigen." : " Je kan het profiel bekijken, niet wijzigen."}
       </p>
 
       <h2>Bedrijfsgegevens</h2>

@@ -33,9 +33,9 @@ describe.skipIf(!metDatabank)("klantenscheiding en toegang (databank)", () => {
     gewoneA = await maakTestAccount(c, "GewoneA");
     buitenstaander = await maakTestAccount(c, "Buiten");
 
-    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).bedrijfId;
-    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: consultant.email, rol: "consultant" } })).bedrijfId;
-    await kenToegangToe(await ctx(adminA, A), { email: consultant.email, rol: "consultant" });
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: adminA.email, rol: "admin" } })).bedrijfId;
+    B = (await maakBedrijf(beheerder.id, { naam: "Bedrijf B", beheerder: { email: consultant.email, rol: "admin" } })).bedrijfId;
+    await kenToegangToe(await ctx(adminA, A), { email: consultant.email, rol: "admin" });
     await kenToegangToe(await ctx(adminA, A), { email: gewoneA.email, rol: "gebruiker" });
     await zetModule(beheerder.id, B, "agenda", true);
   });
@@ -95,11 +95,11 @@ describe.skipIf(!metDatabank)("klantenscheiding en toegang (databank)", () => {
     const g = await ctx(gewoneA, A);
     await expect(lijstToegang(g)).rejects.toBeInstanceOf(GeenToegang);
     await expect(wijzigBedrijfsnaam(g, "Nieuw")).rejects.toBeInstanceOf(GeenToegang);
-    await expect(kenToegangToe(g, { email: buitenstaander.email, rol: "bedrijfsadmin" })).rejects.toBeInstanceOf(GeenToegang);
+    await expect(kenToegangToe(g, { email: buitenstaander.email, rol: "admin" })).rejects.toBeInstanceOf(GeenToegang);
   });
 
   it("enkel een KIS-beheerder maakt bedrijven aan en zet modules", async () => {
-    await expect(maakBedrijf(adminA.id, { naam: "X", beheerder: { email: adminA.email, rol: "bedrijfsadmin" } })).rejects.toBeInstanceOf(GeenToegang);
+    await expect(maakBedrijf(adminA.id, { naam: "X", beheerder: { email: adminA.email, rol: "admin" } })).rejects.toBeInstanceOf(GeenToegang);
     await expect(zetModule(consultant.id, A, "audit", true)).rejects.toBeInstanceOf(GeenToegang);
     await expect(alleBedrijven(adminA.id)).rejects.toBeInstanceOf(GeenToegang);
   });
@@ -114,8 +114,8 @@ describe.skipIf(!metDatabank)("klantenscheiding en toegang (databank)", () => {
   it("een rolwijziging bewaart de historiek en geldt onmiddellijk", async () => {
     const a = await ctx(adminA, A);
     const rij = (await lijstToegang(a)).find((t) => t.gebruikerId === gewoneA.id)!;
-    await wijzigRol(a, rij.id, "preventiemedewerker");
-    expect((await ctx(gewoneA, A)).rol).toBe("preventiemedewerker");
+    await wijzigRol(a, rij.id, "admin");
+    expect((await ctx(gewoneA, A)).rol).toBe("admin");
     const historiek = (await lijstToegang(a, true)).filter((t) => t.gebruikerId === gewoneA.id);
     expect(historiek.length).toBe(2);
     expect(historiek.filter((t) => t.ingetrokkenOp === null).length).toBe(1);

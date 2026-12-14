@@ -13,7 +13,7 @@ const LIMIET = 200;
 
 export default async function Logboek({ searchParams }: { searchParams: Promise<Zoek> }) {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "logboek.invoeren")) return <GeenToegangMelding tekst="Je hebt geen toegang tot het logboek." />;
+  if (!heeftRecht(ctx, "logboek.invoeren")) return <GeenToegangMelding tekst="Je hebt geen toegang tot het logboek." />;
   const sp = await searchParams;
   const verwerker = magVerwerken(ctx);
   const filter = {
@@ -32,16 +32,18 @@ export default async function Logboek({ searchParams }: { searchParams: Promise<
     <>
       <h1>Logboek</h1>
       <p className="uitleg">
-        {magVertrouwelijkZien(ctx)
-          ? `Alle logboekitems van ${ctx.bedrijf.naam}, ook de vertrouwelijke.`
-          : `Alle logboekitems van ${ctx.bedrijf.naam}, behalve vertrouwelijke items van anderen.`}
+        {!heeftRecht(ctx, "logboek.lezen")
+          ? "Je ziet enkel je eigen logboekitems."
+          : magVertrouwelijkZien(ctx)
+            ? `Alle logboekitems van ${ctx.bedrijf.naam}, ook de vertrouwelijke.`
+            : `Alle logboekitems van ${ctx.bedrijf.naam}, behalve vertrouwelijke items van anderen.`}
         {" "}Nieuw item? Gebruik de <Link href="/">snelle invoer op het beginscherm</Link>.
       </p>
       <p className="uitleg">
         Standaard zie je de werklijst, zonder gearchiveerde items. Items zonder activiteit gedurende {instellingen.archiefNaDagen} dagen
         gaan automatisch naar het archief; ze blijven doorzoekbaar en behouden hun status.
         {verwerker && <> <Link href="/logboek/jaarcijfers">Jaarcijfers</Link></>}
-        {heeftRecht(ctx.rol, "logboek.instellingen") && <> · <Link href="/logboek/instellingen">Instellingen logboek</Link></>}
+        {heeftRecht(ctx, "logboek.instellingen") && <> · <Link href="/logboek/instellingen">Instellingen logboek</Link></>}
       </p>
 
       <form className="filterbalk" method="get">

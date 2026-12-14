@@ -31,12 +31,12 @@ import { heeftRecht } from "./rechten";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function magProfielWijzigen(ctx: BedrijfsContext): boolean {
-  return heeftRecht(ctx.rol, "bedrijf.instellingen");
+  return heeftRecht(ctx, "bedrijfsprofiel.wijzigen");
 }
 
 function vereisLezen(ctx: BedrijfsContext) { vereisRecht(ctx, "bedrijfsprofiel.lezen"); }
 function vereisWijzigen(ctx: BedrijfsContext) {
-  if (!magProfielWijzigen(ctx)) throw new GeenToegang("Enkel een bedrijfsadmin of gemachtigde consultant kan het bedrijfsprofiel wijzigen.");
+  if (!magProfielWijzigen(ctx)) throw new GeenToegang("Je mag het bedrijfsprofiel niet wijzigen.");
 }
 
 /** Zet databankmeldingen om naar een begrijpelijke boodschap. */
@@ -48,6 +48,10 @@ function vertaal(e: unknown): never {
     ["KIS_PERSOON_ACCOUNT", "Dit account heeft geen toegang tot dit bedrijf."],
     ["KIS_PERSOON_ROLLEN", "Deze persoon heeft nog lopende rollen. Beëindig die eerst."],
     ["KIS_PERSOON_INACTIEF", "Deze persoon is niet meer actief."],
+    ["KIS_LEIDINGGEVENDE_INACTIEF", "De gekozen leidinggevende is niet meer actief."],
+    ["KIS_RAPPORTERING_KRING", "Iemand kan niet (onrechtstreeks) aan zichzelf rapporteren."],
+    ["KIS_RAPPORTERING_IN_GEBRUIK", "Er rapporteren nog personen aan deze persoon. Wijs hen eerst een andere leidinggevende toe."],
+    ["persoon_rapporteert_aan_fk", "De gekozen leidinggevende hoort niet bij dit bedrijf."],
     ["organisatie_eenheid_naam_uniek", "Er bestaat al een actieve vestiging of afdeling met deze naam op deze plaats."],
     ["bedrijf_nace_een_actief", "Deze NACE-code staat al in het profiel."],
     ["persoon_een_account", "Dit account is al aan een andere persoon gekoppeld."],
@@ -213,6 +217,8 @@ export async function hefEenheidOp(ctx: BedrijfsContext, id: string, opheffen = 
 
 export interface PersoonInvoer {
   voornaam: string; achternaam: string; functie?: string; email?: string; telefoon?: string; gebruikerId?: string;
+  /** Rechtstreekse leidinggevende (persoon-id), basis voor het organigram. */
+  rapporteertAanId?: string;
 }
 
 function controleerPersoon(i: PersoonInvoer) {
@@ -223,7 +229,15 @@ function controleerPersoon(i: PersoonInvoer) {
     email: optioneleEmail(i.email),
     telefoon: optioneleTekst(i.telefoon, "Telefoon", 50),
     gebruikerId: (i.gebruikerId ?? "").trim() || null,
+    rapporteertAanId: controleerLeidinggevende(i.rapporteertAanId),
   };
+}
+
+function controleerLeidinggevende(id: string | undefined): string | null {
+  const t = (id ?? "").trim();
+  if (!t) return null;
+  if (!UUID.test(t)) throw new KisFout("Kies een geldige leidinggevende.");
+  return t;
 }
 
 export async function maakPersoon(ctx: BedrijfsContext, invoer: PersoonInvoer): Promise<string> {

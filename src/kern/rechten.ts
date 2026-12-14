@@ -1,116 +1,133 @@
 /**
- * Rollen en rechten binnen één bedrijf.
+ * Rollen, moduleniveaus en rechten binnen één bedrijf.
  *
- * - Een rol is een bundel rechten en wordt per bedrijf toegekend (tabel toegang).
- * - Het abonnement (modules per bedrijf) staat hier los van: een recht op een
- *   module helpt niet als het bedrijf de module niet heeft.
- * - Elke controle gebeurt op de server, bij het tonen én bij elke wijziging.
+ * BESLIST door Rob (2026-12-14): vereenvoudigd rechtenmodel.
+ * - Twee rollen per bedrijf: admin (automatisch alle rechten) en gebruiker.
+ *   Iedereen is gebruiker tot hij of zij als admin aangeduid wordt; ook een
+ *   externe consultant is gewoon admin of gebruiker.
+ * - Per gebruiker per module een niveau: geen (niet zichtbaar), zien of bewerken.
+ * - Snelle invoer in het logboek kan altijd, voor iedereen.
+ * - Vertrouwelijke gegevens: enkel admin (en de auteur van een eigen item).
+ * - Instellingen van een module (categorieën, soorten, termijnen): enkel admin.
  *
- * VOORSTEL (fundamentdocument §2, laag A): vier startrollen. Rechten voor latere
- * hoofdstukken worden toegevoegd wanneer die hoofdstukken gebouwd worden.
+ * Het abonnement (modules per bedrijf) staat hier los van: een niveau op een
+ * module helpt niet als het bedrijf de module niet heeft.
+ * Elke controle gebeurt op de server, bij het tonen én bij elke wijziging.
  */
 
-export const ROLLEN = ["bedrijfsadmin", "consultant", "preventiemedewerker", "gebruiker"] as const;
+export const ROLLEN = ["admin", "gebruiker"] as const;
 export type Rol = (typeof ROLLEN)[number];
 
+export const NIVEAUS = ["geen", "zien", "bewerken"] as const;
+export type Niveau = (typeof NIVEAUS)[number];
+
+/** Niveau voor een module zonder eigen instelling bij die gebruiker (standaardinstelling). */
+export const STANDAARD_NIVEAU: Niveau = "zien";
+
 export const RECHTEN = [
-  /** Bedrijfsprofiel en bedrijfsinstellingen openen en wijzigen. */
+  /** Bedrijfsinstellingen openen en wijzigen (enkel admin). */
   "bedrijf.instellingen",
-  /**
-   * Bedrijfsprofiel bekijken: identiteit, vestigingen, afdelingen, personen en
-   * hun rollen (stap 5). VOORSTEL: iedereen met toegang tot het bedrijf, ook de
-   * werkcontactgegevens van personen (TE BEVESTIGEN door Rob). Wijzigen vraagt
-   * "bedrijf.instellingen".
-   */
-  "bedrijfsprofiel.lezen",
-  /** Gebruikers toegang geven, hun rol wijzigen of toegang intrekken. */
+  /** Gebruikers toegang geven, rol en moduleniveaus wijzigen, toegang intrekken (enkel admin). */
   "bedrijf.toegang_beheren",
-  /** Logboekitems invoeren en bekijken, en de eigen items (zolang ze Nieuw zijn) aanvullen. */
-  "logboek.invoeren",
-  /**
-   * Ook vertrouwelijke logboekitems van anderen zien.
-   * BESLIST door Rob (2026-12-08): iedereen met toegang ziet alle logboekitems
-   * van het bedrijf, behalve items die als vertrouwelijk gemarkeerd zijn; die
-   * ziet enkel de auteur en wie dit recht heeft.
-   */
-  "logboek.vertrouwelijk_lezen",
-  /** Alle logboekitems aanvullen; vanaf stap 4 ook verwerken en koppelen. */
-  "logboek.verwerken",
-  /**
-   * Hoofdstukinstellingen van het logboek (archieftermijn).
-   * BESLIST door Rob (2026-12-08): ook de preventiemedewerker mag dit.
-   */
-  "logboek.instellingen",
-  /**
-   * Categorielijst van het logboek beheren (stap 5).
-   * BESLIST door Rob (2026-12-08): enkel bedrijfsadmin en gemachtigde consultant.
-   */
-  "logboek.categorieen",
-  /** Technisch activiteitenlog bekijken (wie wijzigde wat). */
+  /** Technisch activiteitenlog bekijken (enkel admin). */
   "bedrijf.activiteitenlog",
-  /** Bestanden opladen (bij logboekitems, dossiers, documenten). */
+  /** Bedrijfsprofiel bekijken (module bedrijfsprofiel: zien). */
+  "bedrijfsprofiel.lezen",
+  /** Bedrijfsprofiel wijzigen: identiteit, NACE, eenheden, personen, rollen (module bedrijfsprofiel: bewerken). */
+  "bedrijfsprofiel.wijzigen",
+  /** Snelle invoer: een logboekitem invoeren en de eigen items bekijken en aanvullen zolang ze Nieuw zijn. Altijd. */
+  "logboek.invoeren",
+  /** Logboeklijst en items van anderen bekijken (module logboek: zien). */
+  "logboek.lezen",
+  /** Alle items aanvullen, verwerken, koppelen, archiveren, verwijderen, jaarcijfers (module logboek: bewerken). */
+  "logboek.verwerken",
+  /** Archieftermijn van het logboek (enkel admin). */
+  "logboek.instellingen",
+  /** Categorielijst van het logboek (enkel admin). */
+  "logboek.categorieen",
+  /**
+   * Vertrouwelijke gegevens van anderen: vertrouwelijke logboekitems en
+   * documenten, later ongevalsdetails. BESLIST door Rob (2026-12-14): enkel admin,
+   * geen apart vinkje voor gewone gebruikers.
+   */
+  "vertrouwelijk.lezen",
+  /** Bestanden opladen bij een item of document dat je mag invoeren of bewerken. Altijd. */
   "bestanden.opladen",
-  /**
-   * Alle bestanden van het bedrijf openen, ook die van anderen en verwijderde.
-   * Zonder dit recht open je enkel je eigen bestanden; vanaf de volgende
-   * hoofdstukken komt daar bij: bestanden van onderdelen die je mag zien.
-   */
+  /** Alle bestanden van het bedrijf openen, ook die van anderen en verwijderde (enkel admin). */
   "bestanden.alle_lezen",
-  /**
-   * Bibliotheek bekijken (stap 6). VOORSTEL: iedereen ziet de definitieve
-   * versies van niet-vertrouwelijke documenten. Concepten, geschrapte versies
-   * en vertrouwelijke documenten ziet enkel wie de bibliotheek beheert.
-   */
+  /** Geldende versies van niet-vertrouwelijke documenten bekijken (module bibliotheek: zien). */
   "bibliotheek.lezen",
-  /**
-   * Documenten opladen, nieuwe versies toevoegen, een concept definitief maken
-   * of schrappen, gegevens wijzigen, laten vervallen (stap 6).
-   * VOORSTEL: bedrijfsadmin, consultant en preventiemedewerker.
-   */
+  /** Documenten en versies beheren, ook concepten en oudere versies zien (module bibliotheek: bewerken). */
   "bibliotheek.beheren",
-  /**
-   * Instellingen van de bibliotheek: de lijst met documentsoorten (stap 6 nazorg).
-   * BESLIST door Rob (2026-12-14): soorten op maat van de klant. VOORSTEL: beheer
-   * zoals de logboekcategorieën enkel door bedrijfsadmin en gemachtigde consultant.
-   */
+  /** Documentsoorten van de bibliotheek (enkel admin). */
   "bibliotheek.instellingen",
 ] as const;
 export type Recht = (typeof RECHTEN)[number];
 
-const ROL_RECHTEN: Record<Rol, readonly Recht[]> = {
-  bedrijfsadmin: RECHTEN,
-  consultant: RECHTEN,
-  preventiemedewerker: ["bedrijfsprofiel.lezen", "logboek.invoeren", "logboek.vertrouwelijk_lezen", "logboek.verwerken", "logboek.instellingen", "bestanden.opladen", "bestanden.alle_lezen", "bibliotheek.lezen", "bibliotheek.beheren"],
-  gebruiker: ["bedrijfsprofiel.lezen", "logboek.invoeren", "bestanden.opladen", "bibliotheek.lezen"],
+/** Rechten die elke gebruiker heeft, los van de moduleniveaus. */
+const BASISRECHTEN: readonly Recht[] = ["logboek.invoeren", "bestanden.opladen"];
+
+/** Welke rechten een moduleniveau geeft. "bewerken" omvat "zien". */
+const MODULE_RECHTEN: Record<string, { zien: readonly Recht[]; bewerken: readonly Recht[] }> = {
+  logboek: { zien: ["logboek.lezen"], bewerken: ["logboek.verwerken"] },
+  bedrijfsprofiel: { zien: ["bedrijfsprofiel.lezen"], bewerken: ["bedrijfsprofiel.wijzigen"] },
+  bibliotheek: { zien: ["bibliotheek.lezen"], bewerken: ["bibliotheek.beheren"] },
 };
 
 export const ROL_NAMEN: Record<Rol, string> = {
-  bedrijfsadmin: "Bedrijfsadmin",
-  consultant: "Consultant (met beheerrecht)",
-  preventiemedewerker: "Preventiemedewerker",
+  admin: "Admin",
   gebruiker: "Gebruiker",
 };
 
+/** Namen van de rollen van vóór 14/12/2026, voor de historiek in het activiteitenlog. */
+const OUDE_ROL_NAMEN: Record<string, string> = {
+  bedrijfsadmin: "Bedrijfsadmin (oud)",
+  consultant: "Consultant (oud)",
+  preventiemedewerker: "Preventiemedewerker (oud)",
+};
+
 export const ROL_UITLEG: Record<Rol, string> = {
-  bedrijfsadmin: "Alles binnen dit bedrijf, ook instellingen, gebruikers en het technisch activiteitenlog.",
-  consultant: "Zoals bedrijfsadmin, voor een externe consultant met expliciete toegang tot dit bedrijf.",
-  preventiemedewerker: "Alle logboekitems zien (ook vertrouwelijke), aanvullen en verwerken, archieftermijn van het logboek beheren, bedrijfsprofiel bekijken, alle bestanden van het bedrijf openen, documenten in de bibliotheek beheren. Geen bedrijfsinstellingen.",
-  gebruiker: "Logboekitems invoeren en bekijken (vertrouwelijke enkel de eigen), bestanden opladen, bedrijfsprofiel en definitieve documenten in de bibliotheek bekijken. Geen bedrijfsinstellingen.",
+  admin: "Alle rechten in dit bedrijf: alle modules zien en bewerken, vertrouwelijke gegevens, instellingen, gebruikers en het technisch activiteitenlog.",
+  gebruiker: "Kan altijd snel een logboekitem invoeren. Ziet of bewerkt verder enkel de modules die een admin per gebruiker aanzet. Geen vertrouwelijke gegevens van anderen en geen instellingen.",
+};
+
+export const NIVEAU_NAMEN: Record<Niveau, string> = {
+  geen: "Niet zichtbaar",
+  zien: "Bekijken",
+  bewerken: "Bewerken",
 };
 
 export function isRol(waarde: unknown): waarde is Rol {
   return typeof waarde === "string" && (ROLLEN as readonly string[]).includes(waarde);
 }
 
-export function rechtenVan(rol: Rol): readonly Recht[] {
-  return ROL_RECHTEN[rol];
+export function isNiveau(waarde: unknown): waarde is Niveau {
+  return typeof waarde === "string" && (NIVEAUS as readonly string[]).includes(waarde);
 }
 
-export function heeftRecht(rol: Rol, recht: Recht): boolean {
-  return ROL_RECHTEN[rol].includes(recht);
+export function rolNaam(rol: unknown): string {
+  if (isRol(rol)) return ROL_NAMEN[rol];
+  return OUDE_ROL_NAMEN[String(rol)] ?? String(rol);
 }
 
-/** Rollen die het bedrijf kunnen beheren. Er moet er altijd minstens één actief blijven. */
-export function isBeheerrol(rol: Rol): boolean {
-  return heeftRecht(rol, "bedrijf.toegang_beheren");
+/** Het niveau van een gebruiker voor een module. Admin heeft altijd "bewerken". */
+export function niveauVoor(rol: Rol, niveaus: Readonly<Record<string, Niveau>>, slug: string): Niveau {
+  if (rol === "admin") return "bewerken";
+  return niveaus[slug] ?? STANDAARD_NIVEAU;
+}
+
+/** Rekent de rechten uit rol en moduleniveaus. Pure functie, zonder databank. */
+export function berekenRechten(rol: Rol, niveaus: Readonly<Record<string, Niveau>>): readonly Recht[] {
+  if (rol === "admin") return RECHTEN;
+  const rechten = new Set<Recht>(BASISRECHTEN);
+  for (const [slug, r] of Object.entries(MODULE_RECHTEN)) {
+    const n = niveauVoor(rol, niveaus, slug);
+    if (n === "zien" || n === "bewerken") r.zien.forEach((x) => rechten.add(x));
+    if (n === "bewerken") r.bewerken.forEach((x) => rechten.add(x));
+  }
+  return RECHTEN.filter((x) => rechten.has(x));
+}
+
+export function heeftRecht(houder: { readonly rechten: readonly Recht[] }, recht: Recht): boolean {
+  return houder.rechten.includes(recht);
 }

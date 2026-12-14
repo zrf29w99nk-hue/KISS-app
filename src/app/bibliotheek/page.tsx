@@ -19,7 +19,7 @@ const LIMIET = 300;
 export default async function Bibliotheek({ searchParams }: { searchParams: Promise<Zoek> }) {
   const ctx = await actiefBedrijf();
   if (!(await moduleBeschikbaar(ctx, "bibliotheek"))) return <GeenToegangMelding tekst={`De bibliotheek zit niet in het abonnement van ${ctx.bedrijf.naam}.`} />;
-  if (!heeftRecht(ctx.rol, "bibliotheek.lezen")) return <GeenToegangMelding tekst="Je hebt geen toegang tot de bibliotheek." />;
+  if (!heeftRecht(ctx, "bibliotheek.lezen")) return <GeenToegangMelding tekst="Je hebt geen toegang tot de bibliotheek." />;
   const sp = await searchParams;
   const beheer = magBibliotheekBeheren(ctx);
   const sjablonen = een(sp.weergave) === "sjablonen";
@@ -41,9 +41,9 @@ export default async function Bibliotheek({ searchParams }: { searchParams: Prom
       <p className="uitleg">
         {sjablonen
           ? "Blanco sjablonen van " + ctx.bedrijf.naam + ". Download een sjabloon en vul het in; het ingevulde document laad je op als nieuw document."
-          : `Alle documenten van ${ctx.bedrijf.naam}${beheer ? ", ook concepten en vertrouwelijke documenten" : " met een geldende versie"}.`}
+          : `Alle documenten van ${ctx.bedrijf.naam}${beheer ? heeftRecht(ctx, "vertrouwelijk.lezen") ? ", ook concepten en vertrouwelijke documenten" : ", ook concepten (geen vertrouwelijke documenten)" : " met een geldende versie"}.`}
         {" "}De bibliotheek is een overzicht: een document dat ook in een ander hoofdstuk verschijnt, is hetzelfde document.
-        {heeftRecht(ctx.rol, "bibliotheek.instellingen") && <> <Link href="/bibliotheek/instellingen">Instellingen bibliotheek</Link></>}
+        {heeftRecht(ctx, "bibliotheek.instellingen") && <> <Link href="/bibliotheek/instellingen">Instellingen bibliotheek</Link></>}
       </p>
 
       <form className="filterbalk" method="get">
@@ -94,7 +94,7 @@ export default async function Bibliotheek({ searchParams }: { searchParams: Prom
                 <label>Titel <span className="verplicht">(verplicht)</span><input name="titel" required maxLength={200} /></label>
                 <label>Omschrijving (optioneel)<textarea name="omschrijving" rows={2} maxLength={4000} /></label>
               </>
-            ) : <DocumentVelden soorten={soorten} />}
+            ) : <DocumentVelden soorten={soorten} magVertrouwelijk={heeftRecht(ctx, "vertrouwelijk.lezen")} />}
             <VersieVelden extensies={TOEGELATEN_EXTENSIES} maxMb={MAX_GROOTTE / 1024 / 1024} eerste />
           </ActieFormulier>
         </section>

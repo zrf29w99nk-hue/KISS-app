@@ -7,7 +7,7 @@ import { leesBedrijfslog, LOG_PAGINA } from "@/kern/activiteitenlog";
 
 export default async function Activiteitenlog({ searchParams }: { searchParams: Promise<{ voor?: string }> }) {
   const ctx = await actiefBedrijf();
-  if (!heeftRecht(ctx.rol, "bedrijf.activiteitenlog")) {
+  if (!heeftRecht(ctx, "bedrijf.activiteitenlog")) {
     return <GeenToegangMelding tekst="Enkel een bedrijfsadmin of een gemachtigde consultant kan het activiteitenlog openen." />;
   }
   const { voor } = await searchParams;
