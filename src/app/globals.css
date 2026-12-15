@@ -128,3 +128,19 @@ details.verwijderen summary { cursor: pointer; color: #8a1c1f; }
   .geen-print, .tabbladen, form { display: none !important; }
   .melding-concept { border: 2px dashed #000; }
 }
+
+/* i-tekentje met de oorspronkelijke deadline (stap 8, rollend GPP) */
+details.info { display: inline-block; margin-left: 0.3rem; vertical-align: middle; position: relative; }
+details.info > summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.1rem; height: 1.1rem; border-radius: 50%; border: 1px solid #1f4e79; color: #1f4e79;
+  font-size: 0.72rem; font-weight: 700; font-style: italic; font-family: Georgia, serif; line-height: 1;
+}
+details.info > summary::-webkit-details-marker { display: none; }
+details.info[open] > summary { background: #1f4e79; color: #fff; }
+details.info .info-tekst {
+  position: absolute; z-index: 5; left: 0; top: 1.4rem; white-space: nowrap; background: #fff; border: 1px solid #c9d3de;
+  border-radius: 6px; padding: 0.35rem 0.55rem; font-size: 0.8rem; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+.enkel-print { display: none; }
+@media print { details.info { display: none; } .enkel-print { display: inline; } }

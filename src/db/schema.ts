@@ -833,6 +833,8 @@ export const plan = pgTable("plan", {
   /** Inleiding: doelstellingen, prioriteiten (vrije tekst). */
   inleiding: text("inleiding"),
   gppId: uuid("gpp_id"),
+  /** Rollend GPP: het GPP dat door dit GPP geactualiseerd (vervangen) wordt. */
+  vorigGppId: uuid("vorig_gpp_id"),
   aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
   aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
@@ -840,6 +842,8 @@ export const plan = pgTable("plan", {
 }, (t) => [
   unique("plan_id_bedrijf").on(t.id, t.bedrijfId),
   foreignKey({ name: "plan_gpp_fk", columns: [t.gppId, t.bedrijfId], foreignColumns: [t.id, t.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "plan_vorig_gpp_fk", columns: [t.vorigGppId, t.bedrijfId], foreignColumns: [t.id, t.bedrijfId] }).onDelete("restrict"),
+  uniqueIndex("plan_een_opvolger").on(t.vorigGppId).where(sql`${t.vorigGppId} is not null`),
   uniqueIndex("plan_een_jap_per_jaar").on(t.bedrijfId, t.beginjaar).where(sql`${t.soort} = 'jap'`),
   index("plan_bedrijf_idx").on(t.bedrijfId, t.soort, t.beginjaar),
 ]);

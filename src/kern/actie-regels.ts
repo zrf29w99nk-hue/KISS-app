@@ -35,7 +35,9 @@ export const PLAN_SOORT_NAMEN: Record<PlanSoort, string> = { gpp: "Globaal preve
 export const PLAN_SOORT_KORT: Record<PlanSoort, string> = { gpp: "GPP", jap: "JAP" };
 
 /** Hulptekst, geen regel. TE VALIDEREN door de preventieadviseur. */
-export const GPP_HULPTEKST = "De periode kies je zelf. In de praktijk loopt een GPP vaak over vijf jaar (Codex boek I, titel 2): te valideren, KIS legt dit niet op.";
+export const GPP_HULPTEKST = "Een GPP loopt over 5 jaar. Elk jaar actualiseer je het: het nieuwe GPP begint een jaar later en kijkt opnieuw 5 jaar vooruit. Niet-uitgevoerde acties neem je mee over.";
+/** Looptijd van een GPP in jaren (beslist door Rob, 2026-12-15). */
+export const GPP_JAREN = 5;
 
 export const MAX_TITEL = 200;
 export const MAX_OMSCHRIJVING = 10000;
@@ -44,7 +46,6 @@ export const MAX_NOTITIE = 1000;
 export const MAX_REDEN = 1000;
 export const MAX_INLEIDING = 20000;
 export const MAX_VERMELDING = 1000;
-export const MAX_PLANDUUR = 10;
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -159,6 +160,17 @@ export function deadlineVerstreken(a: { status: string; deadline: string | null 
   return (a.status === "open" || a.status === "in_uitvoering") && !!a.deadline && a.deadline < vandaag;
 }
 
+/**
+ * Achterstallig: nog lopend en de oorspronkelijke (of huidige) deadline is
+ * verstreken. Blijft zichtbaar als de deadline later verschoven werd of de
+ * actie in een nieuw plan overgenomen werd.
+ */
+export function achterstallig(a: { status: string; deadline: string | null; eersteDeadline: string | null }, vandaag: string): boolean {
+  if (a.status !== "open" && a.status !== "in_uitvoering") return false;
+  const vroegste = [a.eersteDeadline, a.deadline].filter((d): d is string => !!d).sort()[0];
+  return !!vroegste && vroegste < vandaag;
+}
+
 export function vandaagInBelgie(nu = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels", year: "numeric", month: "2-digit", day: "2-digit" }).format(nu);
 }
@@ -176,10 +188,9 @@ export function controleerPlan(i: PlanInvoer, opties: { soortVast?: PlanSoort } 
   const soort = (opties.soortVast ?? i.soort) as PlanSoort;
   if (!(PLAN_SOORTEN as readonly string[]).includes(soort)) throw new KisFout("Kies GPP of JAP.");
   const begin = Number(i.beginjaar);
-  const eind = soort === "jap" ? begin : Number(i.eindjaar);
+  const eind = soort === "jap" ? begin : begin + GPP_JAREN - 1;
   if (!Number.isInteger(begin) || begin < 2000 || begin > 2100) throw new KisFout("Geef een geldig beginjaar.");
   if (!Number.isInteger(eind) || eind < begin) throw new KisFout("Het eindjaar ligt vóór het beginjaar.");
-  if (eind - begin + 1 > MAX_PLANDUUR) throw new KisFout(`Een plan loopt over maximaal ${MAX_PLANDUUR} jaar.`);
   const standaard = planNaam({ soort, beginjaar: begin, eindjaar: eind });
   const titel = (i.titel ?? "").replace(/\s+/g, " ").trim() || standaard;
   if (titel.length > MAX_TITEL) throw new KisFout(`De titel is te lang (maximaal ${MAX_TITEL} tekens).`);

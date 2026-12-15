@@ -27,7 +27,7 @@ import { leesItem } from "./logboek";
 import { logboekNummer, MAX_BIJLAGEN, MAX_BIJLAGEN_SAMEN } from "./logboek-regels";
 import { GeenToegang, KisFout, vereisRecht, type BedrijfsContext } from "./toegang";
 import {
-  actieNummer, controleerActie, effectiviteit, MAX_EVALUATIE, controleerNotitie, controleerReden, controleerVoortgang, deadlineVerstreken, isActieStatus,
+  actieNummer, controleerActie, effectiviteit, MAX_EVALUATIE, controleerNotitie, controleerReden, controleerVoortgang, deadlineVerstreken, achterstallig, isActieStatus,
   leesActieNummer, leesDatum, OPVOLG_STATUSSEN, planningOnvolledig, planNaam, UUID, vandaagInBelgie,
   type ActieInvoer, type ActieStatus,
 } from "./actie-regels";
@@ -54,6 +54,8 @@ export function vertaalActiefout(e: unknown): never {
     ["KIS_GPP_OVERLAP", "Er bestaat al een globaal preventieplan voor (een deel van) deze periode."],
     ["KIS_GPP_JAP_BUITEN", "Het jaar van het jaaractieplan valt buiten de periode van het GPP."],
     ["KIS_GPP_ONBEKEND", "Kies een globaal preventieplan van dit bedrijf."],
+    ["KIS_GPP_ACTUALISEREN", "Een actualisering begint na het begin en uiterlijk het jaar na het einde van het vorige GPP."],
+    ["KIS_GPP_VERVANGEN", "Dit GPP is geactualiseerd. Neem de actie op in het nieuwe GPP."],
     ["plan_een_jap_per_jaar", "Er bestaat al een jaaractieplan voor dit jaar."],
     ["KIS_VASTGESTELD_TOEKOMST", "De datum van vaststelling ligt in de toekomst."],
     ["planopname_een_actief", "Deze actie staat al in dit plan."],
@@ -98,9 +100,9 @@ const lijstVelden = {
 export type ActieRij = Awaited<ReturnType<typeof lijstActies>>[number];
 
 function verrijk<T extends { jaar: number; volgnummer: number; status: string; verantwoordelijkeId: string | null; deadline: string | null;
-  vervolgNodig: boolean; vervolgacties: number }>(r: T, vandaag: string) {
+  eersteDeadline: string | null; vervolgNodig: boolean; vervolgacties: number }>(r: T, vandaag: string) {
   return { ...r, nummer: actieNummer(r), onvolledig: planningOnvolledig(r), verstreken: deadlineVerstreken(r, vandaag),
-    effectiviteit: effectiviteit(r, r.vervolgacties) };
+    achterstallig: achterstallig(r, vandaag), effectiviteit: effectiviteit(r, r.vervolgacties) };
 }
 
 export interface ActieFilter {
@@ -109,7 +111,7 @@ export interface ActieFilter {
   status?: string;
   verantwoordelijkeId?: string;
   planId?: string;
-  /** "te_plannen", "verstreken", "niet_ingepland", "vervolg_nodig", "doeltreffend". */
+  /** "te_plannen", "verstreken", "achterstallig", "niet_ingepland", "vervolg_nodig", "doeltreffend". */
   bijzonder?: string;
   domein?: string;
   eenheidId?: string;
@@ -139,6 +141,8 @@ function filterVoorwaarden(ctx: BedrijfsContext, f: ActieFilter): (SQL | undefin
     v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`(${actie.verantwoordelijkeId} is null or ${actie.deadline} is null)`);
   } else if (f.bijzonder === "verstreken") {
     v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`${actie.deadline} < kis_vandaag()`);
+  } else if (f.bijzonder === "achterstallig") {
+    v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`least(${actie.eersteDeadline}, ${actie.deadline}) < kis_vandaag()`);
   } else if (f.bijzonder === "vervolg_nodig" || f.bijzonder === "doeltreffend") {
     const vervolg = sql`(${actie.vervolgNodig} or exists (select 1 from koppeling k where k.bedrijf_id = "actie"."bedrijf_id" and k.ontkoppeld_op is null
       and k.bron_type = 'actie' and k.bron_id = "actie"."id"::text and k.doel_type = 'actie'))`;
@@ -278,6 +282,7 @@ export async function haalActie(ctx: BedrijfsContext, id: string) {
       && Date.now() - a.aangemaaktOp.getTime() < 24 * 3600 * 1000 && plannen.length === 0 && bronnenRuw.length === 0 && vervolg.length === 0;
     return {
       ...a, ...namen, nummer: actieNummer(a), onvolledig: planningOnvolledig(a), verstreken: deadlineVerstreken(a, vandaag),
+      achterstallig: achterstallig(a, vandaag),
       plannen: plannen.map((p) => ({ ...p, naam: planNaam(p) })), bronnen, bijlagen, historiek, idNamen,
       vervolgacties, vervolgVan, geevalueerdDoorNaam: evaluator?.naam ?? null, effectiviteit: effectiviteit(a, vervolgacties.length),
       magBeheren: beheren, magOpvolgen: beheren || (a.ikVerantwoordelijk && a.status !== "geschrapt"), magWissen,

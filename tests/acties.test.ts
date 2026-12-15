@@ -24,10 +24,10 @@ import {
   actiesVanLogboekitem, actiesVanPersoon, haalActie, haalUitPlan, koppelLogboekAanActie, lijstActies, maakActie, maakActieUitLogboek,
   evalueerActie, maakVervolgactie, mijnTaken, neemOpInPlan, ontkoppelLogboekVanActie, schrapActie, voegActieBijlagenToe, volgActieOp, werkPlanningBij, wijzigActie, wisActie,
 } from "../src/kern/acties";
-import { haalPlan, haalVaststelling, lijstPlannen, maakPlan, stelPlanVast, wijzigPlan } from "../src/kern/plannen";
+import { actualiseerGpp, haalPlan, haalVaststelling, lijstPlannen, maakPlan, neemOverUitVorigPlan, stelPlanVast, wijzigPlan } from "../src/kern/plannen";
 import { domeinenVan, voegDomeinToe, zetDomeinActief } from "../src/kern/actie-domeinen";
 import {
-  actieNummer, controleerActie, controleerPlan, controleerVoortgang, deadlineVerstreken, leesActieNummer, planningOnvolledig, planNaam,
+  achterstallig, actieNummer, controleerActie, controleerPlan, controleerVoortgang, deadlineVerstreken, leesActieNummer, planningOnvolledig, planNaam,
   planStatus, planVerschil, vandaagInBelgie, type Momentopname,
 } from "../src/kern/actie-regels";
 
@@ -60,11 +60,19 @@ describe("regels stap 8 zonder databank", () => {
     expect(deadlineVerstreken({ status: "uitgevoerd", deadline: "2026-01-01" }, "2026-01-02")).toBe(false);
   });
 
-  it("plan: GPP periode vrij (max. 10 jaar), JAP één jaar, standaardtitel", () => {
+  it("achterstallig: lopend en de oorspronkelijke of huidige deadline is verstreken", () => {
+    expect(achterstallig({ status: "open", eersteDeadline: "2026-03-31", deadline: "2026-12-31" }, "2026-06-01")).toBe(true);
+    expect(achterstallig({ status: "in_uitvoering", eersteDeadline: null, deadline: "2026-03-31" }, "2026-06-01")).toBe(true);
+    expect(achterstallig({ status: "open", eersteDeadline: "2026-09-30", deadline: "2026-09-30" }, "2026-06-01")).toBe(false);
+    expect(achterstallig({ status: "uitgevoerd", eersteDeadline: "2026-03-31", deadline: "2026-03-31" }, "2026-06-01")).toBe(false);
+    expect(achterstallig({ status: "open", eersteDeadline: null, deadline: null }, "2026-06-01")).toBe(false);
+  });
+
+  it("plan: GPP altijd 5 jaar, JAP één jaar, standaardtitel", () => {
     expect(controleerPlan({ soort: "gpp", beginjaar: 2026, eindjaar: 2030 })).toMatchObject({ titel: "GPP 2026–2030" });
+    expect(controleerPlan({ soort: "gpp", beginjaar: 2026, eindjaar: 2040 })).toMatchObject({ eindjaar: 2030 });
     expect(controleerPlan({ soort: "jap", beginjaar: 2026, eindjaar: 2030 })).toMatchObject({ eindjaar: 2026, titel: "JAP 2026" });
-    expect(() => controleerPlan({ soort: "gpp", beginjaar: 2026, eindjaar: 2040 })).toThrow(/10 jaar/);
-    expect(() => controleerPlan({ soort: "gpp", beginjaar: 2026, eindjaar: 2025 })).toThrow(/eindjaar/);
+    expect(() => controleerPlan({ soort: "gpp", beginjaar: 1990 })).toThrow(/beginjaar/);
     expect(() => controleerPlan({ soort: "xyz", beginjaar: 2026 })).toThrow(/GPP of JAP/);
   });
 
@@ -429,5 +437,81 @@ describe.skipIf(!metDatabank)("evaluatie en vervolg (databank)", () => {
     expect(nieuw.plannen.map((p) => p.planId)).toEqual([jap.id]);
     expect(nieuw.magWissen).toBe(false);
     expect((await lijstActies(a, { status: "alle", bijzonder: "vervolg_nodig" })).map((x) => x.id)).toContain(r.id);
+  });
+});
+
+describe.skipIf(!metDatabank)("rollend GPP en overname (databank)", () => {
+  let c: postgres.Sql;
+  let admin: Gebruiker, uitvoerder: Gebruiker;
+  let A: string, pU: string;
+  const ctx = async (g: Gebruiker) => (await laadBedrijfsContext(g, A))!;
+
+  beforeAll(async () => {
+    c = await bereidDatabankVoor();
+    const beheerder = await maakTestAccount(c, "Beheerder", { kisBeheerder: true });
+    admin = await maakTestAccount(c, "Admin");
+    uitvoerder = await maakTestAccount(c, "Uitvoerder");
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: admin.email, rol: "admin" } })).bedrijfId;
+    await kenToegangToe(await ctx(admin), { email: uitvoerder.email, rol: "gebruiker" });
+    pU = await maakPersoon(await ctx(admin), { voornaam: "Ulla", achternaam: "U", gebruikerId: uitvoerder.id });
+  });
+  afterAll(async () => { await c?.end(); await sluitDb(); });
+
+  it("GPP actualiseren: nieuw GPP een jaar later, 5 jaar, vorige vervangen en bewaard; enkel lopende acties over te nemen", async () => {
+    const a = await ctx(admin);
+    const gpp = await maakPlan(a, { soort: "gpp", beginjaar: 2026, titel: "Preventieplan", inleiding: "Doelen" });
+    const open = await maakActie(a, { titel: "Noodverlichting", verantwoordelijkeId: pU, deadline: "2025-06-30" }, { planIds: [gpp.id] });
+    const klaar = await maakActie(a, { titel: "Brandoefening" }, { planIds: [gpp.id] });
+    await volgActieOp(a, klaar.id, { status: "uitgevoerd" });
+    const weg = await maakActie(a, { titel: "Oude machine" }, { planIds: [gpp.id] });
+    await schrapActie(a, weg.id, "Machine verkocht");
+    await stelPlanVast(a, gpp.id, { vastgesteldOp: vandaagInBelgie() });
+
+    await expect(actualiseerGpp(await ctx(uitvoerder), gpp.id)).rejects.toBeInstanceOf(GeenToegang);
+    const nieuw = await actualiseerGpp(a, gpp.id);
+    expect(nieuw.naam).toBe("GPP 2027–2031");
+    await expect(actualiseerGpp(a, gpp.id)).rejects.toThrow(/al geactualiseerd/);
+
+    const p = (await haalPlan(a, nieuw.id))!;
+    expect(p).toMatchObject({ titel: "Preventieplan", inleiding: "Doelen", status: "concept", vorigGppId: gpp.id });
+    expect(p.vorig?.id).toBe(gpp.id);
+    expect(p.overname.map((x) => x.id)).toEqual([open.id]);
+    expect(p.overname[0]).toMatchObject({ achterstallig: true, eersteDeadline: "2025-06-30" });
+
+    const oud = (await haalPlan(a, gpp.id))!;
+    expect(oud.opvolger?.id).toBe(nieuw.id);
+    expect(oud.overname).toEqual([]);
+    expect(oud.vaststellingen).toHaveLength(1);
+    expect((await lijstPlannen(a)).find((x) => x.id === gpp.id)!.vervangenDoor).toBe(nieuw.id);
+    const later = await maakActie(a, { titel: "Later" });
+    await expect(neemOpInPlan(a, later.id, gpp.id)).rejects.toThrow(/geactualiseerd/);
+    // Een ander, los GPP in dezelfde periode blijft geweigerd.
+    await expect(maakPlan(a, { soort: "gpp", beginjaar: 2029 })).rejects.toThrow(/al een globaal preventieplan/);
+
+    expect(await neemOverUitVorigPlan(a, nieuw.id, [open.id, klaar.id])).toBe(1);
+    const na = (await haalPlan(a, nieuw.id))!;
+    expect(na.acties.map((x) => x.id)).toEqual([open.id]);
+    expect(na.overname).toEqual([]);
+    // Dezelfde actie, nog altijd ook in het vorige GPP.
+    expect((await haalActie(a, open.id))!.plannen.map((x) => x.planId).sort()).toEqual([gpp.id, nieuw.id].sort());
+    expect(await c`select count(*)::int as n from actie where bedrijf_id = ${A}`).toEqual([{ n: 4 }]);
+  });
+
+  it("JAP: niet-uitgevoerde acties van het vorige JAP overnemen, alles of een selectie", async () => {
+    const a = await ctx(admin);
+    const j1 = await maakPlan(a, { soort: "jap", beginjaar: 2030 });
+    const x = await maakActie(a, { titel: "X", deadline: "2030-03-31" }, { planIds: [j1.id] });
+    const y = await maakActie(a, { titel: "Y" }, { planIds: [j1.id] });
+    const z = await maakActie(a, { titel: "Z" }, { planIds: [j1.id] });
+    await volgActieOp(a, z.id, { status: "uitgevoerd" });
+    const j2 = await maakPlan(a, { soort: "jap", beginjaar: 2031 });
+    const p = (await haalPlan(a, j2.id))!;
+    expect(p.vorig?.id).toBe(j1.id);
+    expect(p.overname.map((r) => r.id).sort()).toEqual([x.id, y.id].sort());
+    await expect(neemOverUitVorigPlan(a, j2.id, [])).rejects.toThrow(/minstens één/);
+    await expect(neemOverUitVorigPlan(await ctx(uitvoerder), j2.id, [x.id])).rejects.toBeInstanceOf(GeenToegang);
+    expect(await neemOverUitVorigPlan(a, j2.id, [x.id, z.id])).toBe(1);
+    expect((await haalPlan(a, j2.id))!.overname.map((r) => r.id)).toEqual([y.id]);
+    expect((await haalPlan(a, j1.id))!.overname).toEqual([]);
   });
 });

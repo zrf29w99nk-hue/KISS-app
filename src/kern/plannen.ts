@@ -11,7 +11,7 @@
  * - Wettelijke inhoud, periodiciteit en adviesprocedure legt KIS niet op
  *   (TE VALIDEREN). De vermelding bij een vaststelling is vrije tekst.
  */
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { metBedrijf, type Tx } from "@/db";
 import { plan, planopname, planVaststelling, user } from "@/db/schema";
 import { KisFout, vereisRecht, type BedrijfsContext } from "./toegang";
@@ -39,6 +39,8 @@ export async function lijstPlannen(ctx: BedrijfsContext) {
   return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const rijen = await tx.select({
       id: plan.id, soort: plan.soort, beginjaar: plan.beginjaar, eindjaar: plan.eindjaar, titel: plan.titel, gppId: plan.gppId,
+      vorigGppId: plan.vorigGppId,
+      vervangenDoor: sql<string | null>`(select o.id::text from plan o where o.vorig_gpp_id = "plan"."id")`,
       aantal: sql<number>`(select count(*)::int from planopname o join actie a on a.id = o.actie_id
         where o.plan_id = "plan"."id" and o.verwijderd_op is null and a.verwijderd_op is null)`,
       lopend: sql<number>`(select count(*)::int from planopname o join actie a on a.id = o.actie_id
@@ -73,7 +75,12 @@ export async function haalPlan(ctx: BedrijfsContext, id: string) {
       .from(plan).where(eq(plan.id, r.gppId)))[0] : undefined;
     const japs = r.soort === "gpp" ? await tx.select({ id: plan.id, soort: plan.soort, beginjaar: plan.beginjaar, eindjaar: plan.eindjaar })
       .from(plan).where(and(eq(plan.bedrijfId, ctx.bedrijf.id), eq(plan.gppId, r.id))).orderBy(asc(plan.beginjaar)) : [];
+    const kort = { id: plan.id, soort: plan.soort, beginjaar: plan.beginjaar, eindjaar: plan.eindjaar };
+    const vorig = await vorigPlan(tx, ctx, r);
+    const [opvolger] = r.soort === "gpp" ? await tx.select(kort).from(plan).where(eq(plan.vorigGppId, r.id)) : [];
     return {
+      vorig: vorig ? { ...vorig, naam: planNaam(vorig) } : null,
+      opvolger: opvolger ? { ...opvolger, naam: planNaam(opvolger) } : null,
       ...r, naam: planNaam(r), status: planStatus(laatste, nu), verschil: laatste ? planVerschil(laatste, nu) : null,
       vaststellingen: vaststellingen.map((v) => ({ versie: v.versie, vastgesteldOp: v.vastgesteldOp, vermelding: v.vermelding, geregistreerdOp: v.geregistreerdOp, door: v.door })),
       gpp: gpp ? { ...gpp, naam: planNaam(gpp) } : null, japs: japs.map((j) => ({ ...j, naam: planNaam(j) })),
@@ -81,7 +88,79 @@ export async function haalPlan(ctx: BedrijfsContext, id: string) {
   });
   if (!p) return null;
   const acties = await lijstActies(ctx, { planId: p.id, status: "alle", limiet: 1000 });
-  return { ...p, acties };
+  const overname = p.vorig && !p.opvolger ? await overnameKandidaten(ctx, p.vorig.id, acties.map((a) => a.id)) : [];
+  return { ...p, acties, overname };
+}
+
+type PlanKort = { id: string; soort: string; beginjaar: number; eindjaar: number };
+
+/**
+ * Het vorige plan: bij een GPP het geactualiseerde (vervangen) GPP, bij een
+ * JAP het meest recente JAP van een vroeger jaar.
+ */
+async function vorigPlan(tx: Tx, ctx: BedrijfsContext, p: { soort: string; beginjaar: number; vorigGppId: string | null }): Promise<PlanKort | undefined> {
+  const kort = { id: plan.id, soort: plan.soort, beginjaar: plan.beginjaar, eindjaar: plan.eindjaar };
+  if (p.soort === "gpp") {
+    if (!p.vorigGppId) return undefined;
+    return (await tx.select(kort).from(plan).where(and(eq(plan.id, p.vorigGppId), eq(plan.bedrijfId, ctx.bedrijf.id))))[0];
+  }
+  return (await tx.select(kort).from(plan)
+    .where(and(eq(plan.bedrijfId, ctx.bedrijf.id), eq(plan.soort, "jap"), lt(plan.beginjaar, p.beginjaar)))
+    .orderBy(desc(plan.beginjaar)).limit(1))[0];
+}
+
+/** Lopende acties (open of in uitvoering) uit het vorige plan die nog niet in dit plan staan. */
+async function overnameKandidaten(ctx: BedrijfsContext, vorigId: string, alInPlan: string[]) {
+  const al = new Set(alInPlan);
+  return (await lijstActies(ctx, { planId: vorigId, status: "lopend", limiet: 1000 })).filter((a) => !al.has(a.id));
+}
+
+/**
+ * GPP actualiseren (rollend GPP, beslist 2026-12-15): een nieuw GPP dat een
+ * jaar later begint en opnieuw 5 jaar vooruitkijkt. Het vorige GPP blijft
+ * bewaard (met zijn vaststellingen) en krijgt geen nieuwe acties meer.
+ * Titel en inleiding worden overgenomen; welke acties mee overgaan, kies je
+ * daarna (alles of een selectie).
+ */
+export async function actualiseerGpp(ctx: BedrijfsContext, gppId: string) {
+  vereisRecht(ctx, "acties.beheren");
+  if (!UUID.test(gppId)) throw new KisFout("Onbekend plan.");
+  return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
+    const [g] = await tx.select().from(plan).where(and(eq(plan.id, gppId), eq(plan.bedrijfId, ctx.bedrijf.id))).for("update");
+    if (!g || g.soort !== "gpp") throw new KisFout("Kies een globaal preventieplan.");
+    const [al] = await tx.select({ id: plan.id }).from(plan).where(eq(plan.vorigGppId, g.id));
+    if (al) throw new KisFout("Dit GPP is al geactualiseerd.");
+    const oudeNaam = planNaam(g);
+    const nieuw = controleerPlan({ soort: "gpp", beginjaar: g.beginjaar + 1, inleiding: g.inleiding,
+      titel: g.titel === oudeNaam ? "" : g.titel });
+    const [r] = await tx.insert(plan).values({
+      bedrijfId: ctx.bedrijf.id, ...nieuw, vorigGppId: g.id, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
+    }).returning({ id: plan.id });
+    return { id: r.id, naam: planNaam(nieuw) };
+  }).catch(vertaalActiefout);
+}
+
+/**
+ * Niet-uitgevoerde acties uit het vorige plan overnemen in dit plan: alles of
+ * een selectie. Het blijft dezelfde actie (met haar oorspronkelijke deadline);
+ * in het vorige plan blijft ze ook staan, als spoor dat ze toen niet afgewerkt
+ * werd.
+ */
+export async function neemOverUitVorigPlan(ctx: BedrijfsContext, planId: string, actieIds: string[]) {
+  vereisRecht(ctx, "acties.beheren");
+  if (!UUID.test(planId)) throw new KisFout("Onbekend plan.");
+  const p = await haalPlan(ctx, planId);
+  if (!p) throw new KisFout("Onbekend plan.");
+  if (!p.vorig) throw new KisFout("Er is geen vorig plan om uit over te nemen.");
+  const kandidaten = new Set(p.overname.map((a) => a.id));
+  const gekozen = [...new Set(actieIds)].filter((id) => kandidaten.has(id));
+  if (gekozen.length === 0) throw new KisFout("Kies minstens één actie om over te nemen.");
+  await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
+    for (const actieId of gekozen) {
+      await tx.insert(planopname).values({ bedrijfId: ctx.bedrijf.id, planId: p.id, actieId, opgenomenDoor: ctx.gebruiker.id });
+    }
+  }).catch(vertaalActiefout);
+  return gekozen.length;
 }
 
 /** Een vroegere vaststelling (vaste momentopname). */

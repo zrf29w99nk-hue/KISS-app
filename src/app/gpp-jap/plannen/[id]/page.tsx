@@ -6,12 +6,12 @@ import { actieKeuzes, lijstActies, magActiesBeheren } from "@/kern/acties";
 import { haalPlan, lijstPlannen } from "@/kern/plannen";
 import { GPP_HULPTEKST, MAX_INLEIDING, MAX_TITEL, MAX_VERMELDING, PLAN_SOORT_NAMEN, vandaagInBelgie, type PlanSoort } from "@/kern/actie-regels";
 import {
-  bestaandeActieInPlanActie, nieuweActieInPlanActie, planningBijwerkenActie, stelPlanVastActie, wijzigPlanActie,
+  actualiseerGppActie, bestaandeActieInPlanActie, neemOverActie, nieuweActieInPlanActie, planningBijwerkenActie, stelPlanVastActie, wijzigPlanActie,
 } from "@/app/acties";
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { tijd } from "@/components/LogboekLijst";
-import { ActiesTabel, ActiesTabs, ActieVelden, datum, PersoonKeuze, PlanStatusLabel } from "@/components/Acties";
+import { ActiesTabel, ActiesTabs, ActieVelden, datum, Deadline, PersoonKeuze, PlanStatusLabel } from "@/components/Acties";
 
 export default async function PlanDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -27,6 +27,8 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
   const teBewerken = p.acties.filter((a) => a.status === "open" || a.status === "in_uitvoering");
   const b = ctx.bedrijf.id;
   const laatste = p.vaststellingen[0];
+  const vervangen = !!p.opvolger;
+  const actueleGpps = gpps.filter((g) => !g.vervangenDoor || g.id === p.gppId);
 
   return (
     <>
@@ -35,15 +37,22 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
       <h1>{p.naam}{p.titel !== p.naam && <> · {p.titel}</>}</h1>
       <p>{PLAN_SOORT_NAMEN[p.soort as PlanSoort]} van {ctx.bedrijf.naam}
         {p.gpp && <> · hoort bij <Link href={`/gpp-jap/plannen/${p.gpp.id}`}>{p.gpp.naam}</Link></>}
+        {p.vorig && <> · {p.soort === "gpp" ? "actualisering van" : "vorig JAP:"} <Link href={`/gpp-jap/plannen/${p.vorig.id}`}>{p.vorig.naam}</Link></>}
         {p.japs.length > 0 && <> · jaaractieplannen: {p.japs.map((j, i) => <span key={j.id}>{i > 0 && ", "}<Link href={`/gpp-jap/plannen/${j.id}`}>{j.naam}</Link></span>)}</>}
       </p>
 
-      {p.status === "concept" && (
+      {vervangen && p.opvolger && (
+        <div className="melding">
+          <p><strong>Geactualiseerd.</strong> Dit GPP is vervangen door <Link href={`/gpp-jap/plannen/${p.opvolger.id}`}>{p.opvolger.naam}</Link>.
+            Het blijft bewaard met zijn vaststellingen, maar krijgt geen nieuwe acties meer.</p>
+        </div>
+      )}
+      {p.status === "concept" && !vervangen && (
         <div className="melding melding-concept">
           <p><strong>Concept – niet bevestigd.</strong> Dit plan is nog niet vastgesteld. Gebruik het niet als bevestigd plan.</p>
         </div>
       )}
-      {p.status === "gewijzigd" && (
+      {p.status === "gewijzigd" && !vervangen && (
         <div className="melding melding-concept">
           <p><strong>Gewijzigd na vaststelling – niet bevestigd.</strong> Versie {laatste.versie} werd vastgesteld op {datum(laatste.vastgesteldOp)}.
             Sindsdien veranderde het plan; de wijzigingen zijn nog niet bevestigd.</p>
@@ -68,6 +77,36 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
 
       {beheer && keuzes && (
         <>
+          {p.vorig && p.overname.length > 0 && (
+            <section className="vak vak-invoer geen-print">
+              <h2>Overnemen uit {p.vorig.naam} ({p.overname.length} niet uitgevoerd)</h2>
+              <p className="uitleg">
+                Deze acties staan in {p.vorig.naam} en zijn nog niet uitgevoerd. Alles staat aangevinkt: vink uit wat je niet wil overnemen.
+                Het blijft dezelfde actie, met haar oorspronkelijke deadline. In {p.vorig.naam} blijft ze ook staan, als spoor van wat toen niet afgewerkt werd.
+                Achterstallige acties krijgen het label Achterstallig; klik op het i-tekentje voor de oorspronkelijke deadline.
+              </p>
+              <ActieFormulier actie={neemOverActie} knop="Aangevinkte acties overnemen">
+                <input type="hidden" name="bedrijfId" value={b} />
+                <input type="hidden" name="planId" value={p.id} />
+                <table className="tabel">
+                  <thead><tr><th>Overnemen</th><th>Nummer</th><th>Actie</th><th>Verantwoordelijke</th><th>Deadline</th><th>Voortgang</th></tr></thead>
+                  <tbody>
+                    {p.overname.map((a) => (
+                      <tr key={a.id}>
+                        <td><input type="checkbox" name="actieIds" value={a.id} defaultChecked aria-label={`${a.nummer} overnemen`} /></td>
+                        <td className="nowrap"><Link href={`/gpp-jap/acties/${a.id}`}>{a.nummer}</Link></td>
+                        <td>{a.titel}</td>
+                        <td>{a.verantwoordelijke ?? <span className="uitleg">—</span>}</td>
+                        <td><Deadline a={a} /></td>
+                        <td>{a.voortgang} %</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ActieFormulier>
+            </section>
+          )}
+
           {teBewerken.length > 0 && (
             <section className="vak geen-print">
               <h2>Snel bijwerken</h2>
@@ -87,7 +126,7 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
             </section>
           )}
 
-          <section className="vak vak-invoer geen-print">
+          {!vervangen && <section className="vak vak-invoer geen-print">
             <h2>Actie toevoegen aan dit plan</h2>
             {nietInPlan.length > 0 && (
               <ActieFormulier actie={bestaandeActieInPlanActie} knop="Bestaande actie opnemen" className="formulier-rij">
@@ -106,7 +145,22 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
                 <ActieVelden keuzes={keuzes} />
               </ActieFormulier>
             </details>
-          </section>
+          </section>}
+
+          {p.soort === "gpp" && !vervangen && (
+            <section className="vak geen-print">
+              <h2>GPP actualiseren</h2>
+              <p className="uitleg">
+                Elk jaar actualiseer je het GPP: KIS maakt {`GPP ${p.beginjaar + 1}–${p.beginjaar + 5}`} aan, dat opnieuw 5 jaar vooruitkijkt, met dezelfde titel en inleiding.
+                Daarna kies je welke niet-uitgevoerde acties mee overgaan (alles of een selectie). Dit GPP blijft bewaard met zijn vaststellingen.
+                Het nieuwe GPP is een concept tot je het vaststelt.
+              </p>
+              <ActieFormulier actie={actualiseerGppActie} knop={`Actualiseren naar GPP ${p.beginjaar + 1}–${p.beginjaar + 5}`}>
+                <input type="hidden" name="bedrijfId" value={b} />
+                <input type="hidden" name="planId" value={p.id} />
+              </ActieFormulier>
+            </section>
+          )}
 
           <section className="vak geen-print">
             <h2>Plan vaststellen</h2>
@@ -130,8 +184,7 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
               {p.soort === "gpp" ? (
                 <>
                   <p className="uitleg">{GPP_HULPTEKST}</p>
-                  <label>Van jaar<input type="number" name="beginjaar" required min={2000} max={2100} defaultValue={p.beginjaar} /></label>
-                  <label>Tot en met jaar<input type="number" name="eindjaar" required min={2000} max={2100} defaultValue={p.eindjaar} /></label>
+                  <label>Beginjaar (loopt tot en met beginjaar + 4)<input type="number" name="beginjaar" required min={2000} max={2100} defaultValue={p.beginjaar} /></label>
                 </>
               ) : (
                 <>
@@ -139,7 +192,7 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
                   <label>Bij GPP
                     <select name="gppId" defaultValue={p.gppId ?? ""}>
                       <option value="">Geen</option>
-                      {gpps.map((g) => <option key={g.id} value={g.id}>{g.naam}</option>)}
+                      {actueleGpps.map((g) => <option key={g.id} value={g.id}>{g.naam}{g.vervangenDoor ? " (vervangen)" : ""}</option>)}
                     </select>
                   </label>
                 </>

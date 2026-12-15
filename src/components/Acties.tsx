@@ -24,17 +24,33 @@ export function PlanStatusLabel({ status }: { status: PlanStatus }) {
 export interface ActieLijstRij {
   id: string; nummer: string; titel: string; status: string; voortgang: number; deadline: string | null; eersteDeadline: string | null;
   prioriteit: string | null; verantwoordelijke: string | null; plannen: string | null; onvolledig: boolean; verstreken: boolean;
-  domein?: string | null; eenheid?: string | null; effectiviteit?: Effectiviteit | null;
+  achterstallig?: boolean; domein?: string | null; eenheid?: string | null; effectiviteit?: Effectiviteit | null;
 }
 
-/** Deadline met uitstel en verstreken-markering. */
-export function Deadline({ a }: { a: Pick<ActieLijstRij, "deadline" | "eersteDeadline" | "verstreken"> }) {
-  if (!a.deadline) return <span className="uitleg">—</span>;
+/**
+ * Deadline met markering. Achterstallig = nog lopend en de oorspronkelijke
+ * (of huidige) deadline is verstreken. Het i-tekentje toont de oorspronkelijke
+ * deadline, ook nadat de deadline verschoven of de actie overgenomen werd.
+ */
+export function Deadline({ a }: { a: Pick<ActieLijstRij, "deadline" | "eersteDeadline" | "verstreken" | "achterstallig"> }) {
+  const verschoven = !!a.eersteDeadline && a.eersteDeadline !== a.deadline;
+  const markeer = a.achterstallig ?? a.verstreken;
+  if (!a.deadline && !verschoven) return <span className="uitleg">—</span>;
   return (
     <span className="nowrap">
-      {datum(a.deadline)}
-      {a.verstreken && <> <span className="badge badge-verstreken">Verstreken</span></>}
-      {a.eersteDeadline && a.eersteDeadline !== a.deadline && <span className="uitleg"> (eerst {datum(a.eersteDeadline)})</span>}
+      {a.deadline ? datum(a.deadline) : <span className="uitleg">—</span>}
+      {markeer && <> <span className="badge badge-verstreken">Achterstallig</span></>}
+      {(verschoven || markeer) && a.eersteDeadline && (
+        <details className="info">
+          <summary title="Oorspronkelijke deadline" aria-label="Oorspronkelijke deadline">i</summary>
+          <span className="info-tekst">
+            Oorspronkelijke deadline: {datum(a.eersteDeadline)}
+            {verschoven && a.deadline && <>; nu {datum(a.deadline)}</>}
+            {a.verstreken && <> (verstreken)</>}
+          </span>
+        </details>
+      )}
+      {(verschoven || markeer) && a.eersteDeadline && <span className="enkel-print uitleg"> (oorspronkelijk {datum(a.eersteDeadline)})</span>}
     </span>
   );
 }
@@ -65,7 +81,9 @@ export function ActiesTabel({ acties, metPlannen = true, metVerantwoordelijke = 
             <td><ActieStatusLabel status={a.status} />
               {a.effectiviteit && <> <span className={`badge ${a.effectiviteit === "vervolg_nodig" ? "badge-onvolledig" : ""}`}>{EFFECTIVITEIT_NAMEN[a.effectiviteit]}</span></>}</td>
             <td><Voortgang waarde={a.voortgang} /></td>
-            {metPlannen && <td>{a.plannen ?? <span className="uitleg">Niet ingepland</span>}</td>}
+            {metPlannen && <td>{a.plannen
+              ? a.plannen.split(", ").map((n, i) => <span key={n} className="nowrap">{i > 0 && ", "}{n}</span>)
+              : <span className="uitleg">Niet ingepland</span>}</td>}
           </tr>
         ))}
       </tbody>

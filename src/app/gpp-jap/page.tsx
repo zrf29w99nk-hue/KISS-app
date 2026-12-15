@@ -53,7 +53,8 @@ export default async function Acties({ searchParams }: { searchParams: Promise<Z
           <select name="bijzonder" defaultValue={filter.bijzonder}>
             <option value="">Alles</option>
             <option value="te_plannen">Te plannen (verantwoordelijke of deadline ontbreekt)</option>
-            <option value="verstreken">Deadline verstreken</option>
+            <option value="achterstallig">Achterstallig (oorspronkelijke deadline verstreken)</option>
+            <option value="verstreken">Huidige deadline verstreken</option>
             <option value="niet_ingepland">Niet in een plan</option>
             <option value="vervolg_nodig">Uitgevoerd, vervolg nodig</option>
             <option value="doeltreffend">Uitgevoerd, doeltreffend (afgeleid)</option>

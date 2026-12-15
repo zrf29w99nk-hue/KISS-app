@@ -1,5 +1,6 @@
 # KIS – Stap 8: Acties, GPP en JAP
 
+Versie 1.1 – 2026-12-15 – rollend GPP, overname en achterstallige acties toegevoegd na de toelichting van Rob (15/12).
 Versie 1.0 – 2026-12-14 – gebouwd na akkoord van Rob op het voorstel v0.1 (vragen 1-10, vraag 7 beantwoord om 22:02).
 
 Legende: **[BESLIST]** keuze van Rob · **[VOORSTEL]** keuze van de bouwer, aan te passen · **[TE VALIDEREN]** inhoudelijk na te kijken door de preventieadviseur; KIS legt dit niet wettelijk vast.
@@ -35,8 +36,10 @@ Er is **één actie**, ook als ze in een GPP én in een of meer JAP's staat. Een
 - Een persoon zonder gebruikersaccount kan verantwoordelijke zijn, maar ziet uiteraard geen taken.
 
 ### GPP en JAP
-- GPP: vrije periode, maximaal 10 jaar, geen overlappende GPP's. JAP: één per jaar, optioneel gekoppeld aan het GPP dat dat jaar omvat. **[BESLIST]**
-- Hulptekst: een GPP loopt vaak over 5 jaar. **[TE VALIDEREN]** KIS dwingt dat niet af.
+- **Een GPP loopt altijd 5 jaar** (beginjaar tot en met beginjaar + 4). **[BESLIST 15/12]** JAP: één per jaar, optioneel gekoppeld aan het GPP dat dat jaar omvat. **[BESLIST]**
+- **Rollend GPP [BESLIST 15/12]:** elk jaar actualiseer je het GPP. "Actualiseren" maakt een nieuw GPP dat een jaar later begint en opnieuw 5 jaar vooruitkijkt (bv. 2026–2030 → 2027–2031), met dezelfde titel en inleiding. Het vorige GPP blijft bewaard met zijn vaststellingen, staat als "Vervangen (geactualiseerd)" en krijgt geen nieuwe acties meer. Een GPP kan maar één keer geactualiseerd worden; losse GPP's mogen elkaar niet overlappen.
+- **Overname [BESLIST 15/12]:** in een geactualiseerd GPP en in een nieuw JAP toont KIS de acties uit het vorige plan die nog niet uitgevoerd zijn (open of in uitvoering). Alles staat aangevinkt; je vinkt uit wat je niet wil overnemen. Het blijft dezelfde actie met haar oorspronkelijke deadline; in het vorige plan blijft ze ook staan, als spoor van wat toen niet afgewerkt werd. Het vorige plan van een JAP is het meest recente JAP van een vroeger jaar. Overnemen kan ook later nog, zolang het plan niet zelf vervangen is.
+- **Achterstallig [BESLIST 15/12]:** een lopende actie waarvan de oorspronkelijke (of huidige) deadline verstreken is, krijgt overal het label "Achterstallig", ook in het vernieuwde plan en als de deadline intussen verschoven is. Een klik op het i-tekentje toont de oorspronkelijke deadline (op papier staat ze erbij). Filter in de actielijst: "Achterstallig".
 - Een plan dat nog niet vastgesteld is, of gewijzigd werd na de laatste vaststelling, staat altijd duidelijk als **"Concept – niet bevestigd"** of **"Gewijzigd na vaststelling – niet bevestigd"**. **[BESLIST]**
 - Vaststellen: datum (niet in de toekomst) en een vrije vermelding (bv. "na advies comité PBW van 12/01"). De databank bewaart een vaste momentopname; elke vaststelling krijgt een volgend versienummer en is achteraf niet te wijzigen. Welk advies of welke goedkeuring nodig is, beslist de preventieadviseur. **[TE VALIDEREN]**
 - Voortgang en status tellen niet als wijziging van het plan (opvolging maakt het plan dus niet opnieuw "concept"). Inhoud, verantwoordelijke, deadline en opname/verwijdering wel.
@@ -60,10 +63,10 @@ Er is **één actie**, ook als ze in een GPP én in een of meer JAP's staat. Een
 
 ## 4. Techniek
 
-- Migraties **0020** (tabellen), **0021** (regels, triggers, rijbeveiliging, rechten) en **0022** (evaluatie en vervolg).
+- Migraties **0020** (tabellen), **0021** (regels, triggers, rijbeveiliging, rechten), **0022** (evaluatie en vervolg) en **0023** (rollend GPP: kolom `vorig_gpp_id`, GPP = 5 jaar, geen nieuwe acties in een vervangen GPP).
 - Tabellen: `actie_domein`, `actie`, `actie_gebeurtenis` (historiek, enkel via triggers), `actie_bron` (herkomst), `plan`, `planopname`, `plan_vaststelling` (momentopname jsonb).
 - Code: `src/kern/acties.ts`, `plannen.ts`, `actie-domeinen.ts`, regels zonder databank in `actie-regels.ts`. Pagina's onder `src/app/gpp-jap/` en `src/app/taken/`.
-- Tests: `tests/acties.test.ts` (22 tests), totaal **148 tests groen**. Typecontrole, lint en productiebuild in orde.
+- Tests: `tests/acties.test.ts` (25 tests), totaal **151 tests groen**. Typecontrole, lint en productiebuild in orde.
 
 ## 5. Hoe uitproberen (lokaal)
 
@@ -72,8 +75,10 @@ Er is **één actie**, ook als ze in een GPP én in een of meer JAP's staat. Een
 3. Meld aan als die gebruiker: de actie staat in Mijn taken. Zet ze op Uitgevoerd met een notitie.
 4. Terug als admin: de actie staat overal op Uitgevoerd/100 %, met "Doeltreffend (afgeleid)". Vul eventueel een evaluatie in of maak een vervolgactie.
 5. Open het JAP: status "Concept – niet bevestigd". Stel het vast; bekijk Versie 1.
+6. Open het GPP › "Actualiseren naar GPP 2027–2031". In het nieuwe GPP staan de niet-uitgevoerde acties klaar om over te nemen; vink er eentje uit en neem de rest over. Klik bij een achterstallige actie op het i-tekentje.
+7. Maak een JAP voor volgend jaar en neem de lopende acties van dit jaar over.
 
-Klikproef in de cloud gedaan met testgegevens (stappen 1-5, ook "Geen toegang" voor een gebruiker zonder recht op de module).
+Klikproef in de cloud gedaan met testgegevens (stappen 1-6, ook "Geen toegang" voor een gebruiker zonder recht op de module).
 
 ## 6. Nog niet / later
 
@@ -84,6 +89,6 @@ Klikproef in de cloud gedaan met testgegevens (stappen 1-5, ook "Geen toegang" v
 
 ## 7. Te valideren door de preventieadviseur
 
-- Duur van een GPP (vaak 5 jaar) en welke adviesprocedure (comité PBW, werknemers) voor GPP en JAP nodig is.
+- Welke adviesprocedure (comité PBW, werknemers) voor GPP en JAP nodig is. (Duur van het GPP: beslist, 5 jaar, jaarlijks geactualiseerd.)
 - Domeinenlijst.
 - Of "doeltreffend (afgeleid)" volstaat als basis voor de directiebeoordeling.

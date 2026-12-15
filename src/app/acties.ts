@@ -35,7 +35,7 @@ import {
   evalueerActie, haalUitPlan, koppelLogboekAanActie, maakActie, maakVervolgactie, maakActieUitLogboek, neemOpInPlan, ontkoppelLogboekVanActie, schrapActie,
   verwijderActieBijlage, voegActieBijlagenToe, volgActieOp, werkPlanningBij, wijzigActie, wisActie,
 } from "@/kern/acties";
-import { maakPlan, stelPlanVast, wijzigPlan } from "@/kern/plannen";
+import { actualiseerGpp, maakPlan, neemOverUitVorigPlan, stelPlanVast, wijzigPlan } from "@/kern/plannen";
 import { hernoemDomein, voegDomeinToe, zetDomeinActief } from "@/kern/actie-domeinen";
 import {
   archiveer, herstel, maakVerwijderingOngedaan, verwijderLogboekitem, wijzigArchieftermijn, wijzigStatus,
@@ -799,6 +799,23 @@ export async function stelPlanVastActie(_: ActieStaat | null, fd: FormData): Pro
 
 export async function nieuweActieInPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   return planHandeling(fd, (ctx, id) => maakActie(ctx, actieUit(fd), { planIds: [id] }), "Actie aangemaakt en opgenomen in het plan.");
+}
+
+export async function actualiseerGppActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await actualiseerGpp(ctx, tekst(fd, "planId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  redirect(`/gpp-jap/plannen/${r.id}`);
+}
+
+export async function neemOverActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const ids = fd.getAll("actieIds").map(String);
+  let aantal = 0;
+  const staat = await planHandeling(fd, async (ctx, id) => { aantal = await neemOverUitVorigPlan(ctx, id, ids); }, "");
+  return staat.fout ? staat : { ok: `${aantal} ${aantal === 1 ? "actie" : "acties"} overgenomen.` };
 }
 
 export async function bestaandeActieInPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
