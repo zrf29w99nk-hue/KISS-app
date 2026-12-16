@@ -1,5 +1,6 @@
 import Link from "next/link";
 import {
+  CODEX_BOEKEN, verantwoordelijkeWaarde, voortgangCirkel, type Verantwoordelijke,
   ACTIE_STATUS_NAMEN, EFFECTIVITEIT_NAMEN, MAX_MIDDELEN, MAX_OMSCHRIJVING, MAX_TITEL, PLAN_STATUS_NAMEN, PRIORITEIT_NAMEN, type ActieStatus, type PlanStatus,
   type Effectiviteit, type Prioriteit,
 } from "@/kern/actie-regels";
@@ -12,8 +13,30 @@ export function ActieStatusLabel({ status }: { status: string }) {
   return <span className={`status status-${status}`}>{ACTIE_STATUS_NAMEN[status as ActieStatus] ?? status}</span>;
 }
 
-export function Voortgang({ waarde }: { waarde: number }) {
-  return <span className="nowrap"><span className="voortgang" aria-hidden><span style={{ width: `${waarde}%` }} /></span>{waarde} %</span>;
+/**
+ * Cirkeltje in 5 stappen met kleurcode (○◔◑◕●), zoals in Robs auditwerkboek.
+ * Getekend als SVG (Unicode-tekens worden niet in elk lettertype goed getoond).
+ */
+export function Cirkel({ waarde, status }: { waarde: number; status?: string }) {
+  const c = voortgangCirkel(waarde, status);
+  const deel = c.stap === "geschrapt" ? 0 : c.stap / 4;
+  const r = 6;
+  const hoek = deel * 2 * Math.PI;
+  const x = 8 + r * Math.sin(hoek);
+  const y = 8 - r * Math.cos(hoek);
+  const sector = deel > 0 && deel < 1 ? `M8 8 L8 ${8 - r} A${r} ${r} 0 ${deel > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z` : null;
+  return (
+    <svg className={`cirkel cirkel-${c.stap}`} width="16" height="16" viewBox="0 0 16 16" role="img" aria-label={`${waarde} %, ${c.naam}`}>
+      <title>{`${c.teken} ${waarde} % · ${c.naam}`}</title>
+      <circle cx="8" cy="8" r={r} fill={deel === 1 ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.6" />
+      {sector && <path d={sector} fill="currentColor" />}
+      {c.stap === "geschrapt" && <line x1="3.8" y1="12.2" x2="12.2" y2="3.8" stroke="currentColor" strokeWidth="1.6" />}
+    </svg>
+  );
+}
+
+export function Voortgang({ waarde, status }: { waarde: number; status?: string }) {
+  return <span className="nowrap"><Cirkel waarde={waarde} status={status} /> {waarde} %</span>;
 }
 
 export function PlanStatusLabel({ status }: { status: PlanStatus }) {
@@ -24,7 +47,7 @@ export function PlanStatusLabel({ status }: { status: PlanStatus }) {
 export interface ActieLijstRij {
   id: string; nummer: string; titel: string; status: string; voortgang: number; deadline: string | null; eersteDeadline: string | null;
   prioriteit: string | null; verantwoordelijke: string | null; plannen: string | null; onvolledig: boolean; verstreken: boolean;
-  achterstallig?: boolean; domein?: string | null; eenheid?: string | null; effectiviteit?: Effectiviteit | null;
+  achterstallig?: boolean; geplandJaar?: number | null; domein?: string | null; eenheid?: string | null; effectiviteit?: Effectiviteit | null;
 }
 
 /**
@@ -32,14 +55,21 @@ export interface ActieLijstRij {
  * (of huidige) deadline is verstreken. Het i-tekentje toont de oorspronkelijke
  * deadline, ook nadat de deadline verschoven of de actie overgenomen werd.
  */
-export function Deadline({ a }: { a: Pick<ActieLijstRij, "deadline" | "eersteDeadline" | "verstreken" | "achterstallig"> }) {
+export function Deadline({ a }: { a: Pick<ActieLijstRij, "deadline" | "eersteDeadline" | "verstreken" | "achterstallig" | "geplandJaar"> }) {
   const verschoven = !!a.eersteDeadline && a.eersteDeadline !== a.deadline;
   const markeer = a.achterstallig ?? a.verstreken;
-  if (!a.deadline && !verschoven) return <span className="uitleg">—</span>;
+  if (!a.deadline && !verschoven && !a.geplandJaar) return <span className="uitleg">—</span>;
   return (
     <span className="nowrap">
-      {a.deadline ? datum(a.deadline) : <span className="uitleg">—</span>}
+      {a.deadline ? datum(a.deadline) : a.geplandJaar ? <>in {a.geplandJaar}</> : <span className="uitleg">—</span>}
+      {a.deadline && a.geplandJaar && <span className="uitleg"> · jaar {a.geplandJaar}</span>}
       {markeer && <> <span className="badge badge-verstreken">Achterstallig</span></>}
+      {markeer && !a.eersteDeadline && a.geplandJaar && (
+        <details className="info">
+          <summary title="Gepland jaar" aria-label="Gepland jaar">i</summary>
+          <span className="info-tekst">Oorspronkelijk gepland in {a.geplandJaar}; nog niet afgewerkt.</span>
+        </details>
+      )}
       {(verschoven || markeer) && a.eersteDeadline && (
         <details className="info">
           <summary title="Oorspronkelijke deadline" aria-label="Oorspronkelijke deadline">i</summary>
@@ -63,7 +93,7 @@ export function ActiesTabel({ acties, metPlannen = true, metVerantwoordelijke = 
     <table className="tabel">
       <thead>
         <tr>
-          <th>Nummer</th><th>Actie</th>{metVerantwoordelijke && <th>Verantwoordelijke</th>}<th>Deadline</th><th>Prioriteit</th>
+          <th>Nummer</th><th>Actie</th>{metVerantwoordelijke && <th>Verantwoordelijke</th>}<th>Deadline of jaar</th><th>Prioriteit</th>
           <th>Status</th><th>Voortgang</th>{metPlannen && <th>Plannen</th>}
         </tr>
       </thead>
@@ -80,7 +110,7 @@ export function ActiesTabel({ acties, metPlannen = true, metVerantwoordelijke = 
             <td>{a.prioriteit ? PRIORITEIT_NAMEN[a.prioriteit as Prioriteit] : <span className="uitleg">—</span>}</td>
             <td><ActieStatusLabel status={a.status} />
               {a.effectiviteit && <> <span className={`badge ${a.effectiviteit === "vervolg_nodig" ? "badge-onvolledig" : ""}`}>{EFFECTIVITEIT_NAMEN[a.effectiviteit]}</span></>}</td>
-            <td><Voortgang waarde={a.voortgang} /></td>
+            <td><Voortgang waarde={a.voortgang} status={a.status} /></td>
             {metPlannen && <td>{a.plannen
               ? a.plannen.split(", ").map((n, i) => <span key={n} className="nowrap">{i > 0 && ", "}{n}</span>)
               : <span className="uitleg">Niet ingepland</span>}</td>}
@@ -96,20 +126,47 @@ export interface Keuzes {
   eenheden: { id: string; naam: string; soort: string; actief: boolean }[];
   domeinen: { code: string; naam: string; actief: boolean }[];
   plannen: { id: string; naam: string; titel: string }[];
+  externen: { id: string; naam: string; actief: boolean }[];
+  functies: readonly { code: string; naam: string }[];
 }
 
-export function PersoonKeuze({ personen, waarde, naam = "verantwoordelijkeId", label = "Verantwoordelijke" }: {
-  personen: Keuzes["personen"]; waarde?: string | null; naam?: string; label?: string;
+/**
+ * Verantwoordelijke: een persoon, een functie, een afdeling/vestiging of een
+ * externe organisatie (BESLIST Rob, 16/12/2026). Enkel een persoon met een
+ * account ziet de actie in Mijn taken.
+ */
+export function VerantwoordelijkeKeuze({ keuzes, waarde, label = "Verantwoordelijke" }: {
+  keuzes: Pick<Keuzes, "personen" | "eenheden" | "externen" | "functies">; waarde?: Partial<Verantwoordelijke> | null; label?: string;
 }) {
+  const huidig = waarde ? verantwoordelijkeWaarde(waarde) : "";
   return (
     <label>{label}
-      <select name={naam} defaultValue={waarde ?? ""}>
+      <select name="verantwoordelijke" defaultValue={huidig}>
         <option value="">Nog niet bepaald</option>
-        {personen.filter((p) => p.actief || p.id === waarde).map((p) => (
-          <option key={p.id} value={p.id}>
-            {p.voornaam} {p.achternaam}{p.functie ? ` (${p.functie})` : ""}{p.actief ? "" : " (niet meer actief)"}
-          </option>
-        ))}
+        <optgroup label="Persoon (ziet de actie in Mijn taken als die een account heeft)">
+          {keuzes.personen.filter((p) => p.actief || `p:${p.id}` === huidig).map((p) => (
+            <option key={p.id} value={`p:${p.id}`}>
+              {p.voornaam} {p.achternaam}{p.functie ? ` (${p.functie})` : ""}{p.actief ? "" : " (niet meer actief)"}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Functie">
+          {keuzes.functies.map((f) => <option key={f.code} value={`f:${f.code}`}>{f.naam}</option>)}
+        </optgroup>
+        {keuzes.eenheden.length > 0 && (
+          <optgroup label="Afdeling of vestiging">
+            {keuzes.eenheden.filter((e) => e.actief || `e:${e.id}` === huidig).map((e) => (
+              <option key={e.id} value={`e:${e.id}`}>{e.naam} ({e.soort}){e.actief ? "" : " (opgeheven)"}</option>
+            ))}
+          </optgroup>
+        )}
+        {keuzes.externen.length > 0 && (
+          <optgroup label="Externe organisatie">
+            {keuzes.externen.filter((x) => x.actief || `x:${x.id}` === huidig).map((x) => (
+              <option key={x.id} value={`x:${x.id}`}>{x.naam}{x.actief ? "" : " (beëindigd)"}</option>
+            ))}
+          </optgroup>
+        )}
       </select>
     </label>
   );
@@ -118,8 +175,9 @@ export function PersoonKeuze({ personen, waarde, naam = "verantwoordelijkeId", l
 /** Velden van een actie (nieuw of wijzigen). Enkel de titel is verplicht. */
 export function ActieVelden({ keuzes, waarde, metPlannen }: {
   keuzes: Keuzes;
-  waarde?: { titel: string; omschrijving: string | null; verantwoordelijkeId: string | null; deadline: string | null; prioriteit: string | null;
-    eenheidId: string | null; domein: string | null; middelen: string | null };
+  waarde?: Partial<Verantwoordelijke> & { titel: string; omschrijving: string | null; deadline: string | null; prioriteit: string | null;
+    eenheidId: string | null; domein: string | null; middelen: string | null;
+    geplandJaar?: number | null; geplandJaarManueel?: boolean; codexBoek?: string | null };
   /** Bij een nieuwe actie: meteen opnemen in een of meer plannen. */
   metPlannen?: boolean;
 }) {
@@ -129,15 +187,20 @@ export function ActieVelden({ keuzes, waarde, metPlannen }: {
         <input name="titel" required maxLength={MAX_TITEL} defaultValue={waarde?.titel ?? ""} placeholder="Bv. Trapleuning kelder vastzetten" />
       </label>
       <label>Omschrijving (optioneel)<textarea name="omschrijving" rows={3} maxLength={MAX_OMSCHRIJVING} defaultValue={waarde?.omschrijving ?? ""} /></label>
-      <PersoonKeuze personen={keuzes.personen} waarde={waarde?.verantwoordelijkeId} />
-      <label>Deadline<input type="date" name="deadline" defaultValue={waarde?.deadline ?? ""} /></label>
+      <VerantwoordelijkeKeuze keuzes={keuzes} waarde={waarde} />
+      <label>Deadline (optioneel)<input type="date" name="deadline" defaultValue={waarde?.deadline ?? ""} /></label>
       <label>Prioriteit
         <select name="prioriteit" defaultValue={waarde?.prioriteit ?? ""}>
           <option value="">Niet bepaald</option>
           {Object.entries(PRIORITEIT_NAMEN).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
         </select>
       </label>
-      <label>Vestiging of afdeling
+      <label>Gepland jaar (leeg = automatisch volgens prioriteit: hoog = startjaar GPP, middel +2, laag +4)
+        <input type="number" name="geplandJaar" min={2000} max={2100}
+          defaultValue={waarde?.geplandJaarManueel ? (waarde.geplandJaar ?? "") : ""}
+          placeholder={waarde?.geplandJaar && !waarde.geplandJaarManueel ? `Automatisch: ${waarde.geplandJaar}` : "Automatisch"} />
+      </label>
+      <label>Vestiging of afdeling (waar)
         <select name="eenheidId" defaultValue={waarde?.eenheidId ?? ""}>
           <option value="">Hele bedrijf / niet bepaald</option>
           {keuzes.eenheden.filter((e) => e.actief || e.id === waarde?.eenheidId).map((e) => (
@@ -151,6 +214,12 @@ export function ActieVelden({ keuzes, waarde, metPlannen }: {
           {keuzes.domeinen.filter((d) => d.actief || d.code === waarde?.domein).map((d) => (
             <option key={d.code} value={d.code}>{d.naam}{d.actief ? "" : " (uitgeschakeld)"}</option>
           ))}
+        </select>
+      </label>
+      <label>Codexboek
+        <select name="codexBoek" defaultValue={waarde?.codexBoek ?? ""}>
+          <option value="">Niet bepaald</option>
+          {CODEX_BOEKEN.map((b) => <option key={b.code} value={b.code}>{b.naam}</option>)}
         </select>
       </label>
       <label>Geraamde middelen (optioneel)

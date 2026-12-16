@@ -18,7 +18,7 @@ import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand, ty
 import { maakLogboekitem, verwijderBijlage, voegBijlagenToe, wijzigLogboekitem } from "@/kern/logboek";
 import {
   beeindigNace, beeindigRol, hefEenheidOp, kenRolToe, maakEenheid, maakHoofdactiviteit, maakPersoon, voegNaceToe,
-  wijzigEenheid, wijzigIdentiteit, wijzigPersoon, zetPersoonActief,
+  wijzigEenheid, wijzigIdentiteit, wijzigKenmerken, wijzigPersoon, zetPersoonActief,
 } from "@/kern/bedrijfsprofiel";
 import {
   hernoemCategorie, verplaatsCategorie, voegCategorieToe, zetCategorieActief,
@@ -33,7 +33,7 @@ import {
 import { hernoemSoort, verplaatsSoort, voegSoortToe, zetSoortActief } from "@/kern/document-soorten";
 import {
   evalueerActie, haalUitPlan, koppelLogboekAanActie, maakActie, maakVervolgactie, maakActieUitLogboek, neemOpInPlan, ontkoppelLogboekVanActie, schrapActie,
-  verwijderActieBijlage, voegActieBijlagenToe, volgActieOp, werkPlanningBij, wijzigActie, wisActie,
+  verwijderActieBijlage, voegActieBijlagenToe, koppelDocumentAanActie, ontkoppelDocumentVanActie, volgActieOp, werkPlanningBij, wijzigActie, wisActie,
 } from "@/kern/acties";
 import { actualiseerGpp, maakPlan, neemOverUitVorigPlan, stelPlanVast, wijzigPlan } from "@/kern/plannen";
 import { hernoemDomein, voegDomeinToe, zetDomeinActief } from "@/kern/actie-domeinen";
@@ -394,6 +394,13 @@ async function profielHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typ
   return { ok };
 }
 
+export async function bewaarKenmerken(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigKenmerken(ctx, {
+    aantalWerknemers: tekst(fd, "aantalWerknemers"), categorieOnderneming: tekst(fd, "categorieOnderneming"),
+    ipaOpleidingsniveau: tekst(fd, "ipaOpleidingsniveau"),
+  }), "Kenmerken bewaard.");
+}
+
 export async function bewaarIdentiteit(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   const v = (k: string) => tekst(fd, k);
   return profielHandeling(fd, (ctx) => wijzigIdentiteit(ctx, {
@@ -648,7 +655,8 @@ export async function verplaatsSoortActie(_: ActieStaat | null, fd: FormData): P
 /* ---------- Acties, GPP en JAP (stap 8) ---------- */
 
 const actieUit = (fd: FormData) => ({
-  titel: tekst(fd, "titel"), omschrijving: tekst(fd, "omschrijving"), verantwoordelijkeId: tekst(fd, "verantwoordelijkeId"),
+  titel: tekst(fd, "titel"), omschrijving: tekst(fd, "omschrijving"), verantwoordelijke: tekst(fd, "verantwoordelijke"),
+  geplandJaar: tekst(fd, "geplandJaar"), codexBoek: tekst(fd, "codexBoek"),
   deadline: tekst(fd, "deadline"), prioriteit: tekst(fd, "prioriteit"), eenheidId: tekst(fd, "eenheidId"), domein: tekst(fd, "domein"),
   middelen: tekst(fd, "middelen"),
 });
@@ -691,7 +699,7 @@ export async function wijzigActieActie(_: ActieStaat | null, fd: FormData): Prom
 
 export async function planningBijwerkenActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   return actieHandeling(fd, (ctx, id) => werkPlanningBij(ctx, id, {
-    verantwoordelijkeId: tekst(fd, "verantwoordelijkeId"), deadline: tekst(fd, "deadline"), voortgang: tekst(fd, "voortgang"),
+    verantwoordelijke: tekst(fd, "verantwoordelijke"), deadline: tekst(fd, "deadline"), voortgang: tekst(fd, "voortgang"),
   }), "Bewaard. Overal zichtbaar waar deze actie staat.");
 }
 
@@ -728,6 +736,16 @@ export async function actieBijlagenActie(_: ActieStaat | null, fd: FormData): Pr
 
 export async function verwijderActieBijlageActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   return actieHandeling(fd, (ctx, id) => verwijderActieBijlage(ctx, id, tekst(fd, "gebruikId")), "Bijlage losgekoppeld. Het bestand zelf blijft bewaard.");
+}
+
+/* Intern beschikbaar document */
+
+export async function koppelDocumentActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => koppelDocumentAanActie(ctx, id, tekst(fd, "documentId")), "Document gekoppeld.");
+}
+
+export async function ontkoppelDocumentActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx) => ontkoppelDocumentVanActie(ctx, tekst(fd, "koppelingId")), "Document losgekoppeld.");
 }
 
 /* Van logboek naar actie */
@@ -815,7 +833,7 @@ export async function neemOverActie(_: ActieStaat | null, fd: FormData): Promise
   const ids = fd.getAll("actieIds").map(String);
   let aantal = 0;
   const staat = await planHandeling(fd, async (ctx, id) => { aantal = await neemOverUitVorigPlan(ctx, id, ids); }, "");
-  return staat.fout ? staat : { ok: `${aantal} ${aantal === 1 ? "actie" : "acties"} overgenomen.` };
+  return staat.fout ? staat : { ok: `${aantal} ${aantal === 1 ? "actie" : "acties"} opgenomen.` };
 }
 
 export async function bestaandeActieInPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {

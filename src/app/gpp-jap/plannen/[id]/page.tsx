@@ -4,14 +4,14 @@ import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { actieKeuzes, lijstActies, magActiesBeheren } from "@/kern/acties";
 import { haalPlan, lijstPlannen } from "@/kern/plannen";
-import { GPP_HULPTEKST, MAX_INLEIDING, MAX_TITEL, MAX_VERMELDING, PLAN_SOORT_NAMEN, vandaagInBelgie, type PlanSoort } from "@/kern/actie-regels";
+import { PRIORITEIT_NAMEN, type Prioriteit, GPP_HULPTEKST, MAX_INLEIDING, MAX_TITEL, MAX_VERMELDING, PLAN_SOORT_NAMEN, vandaagInBelgie, type PlanSoort } from "@/kern/actie-regels";
 import {
   actualiseerGppActie, bestaandeActieInPlanActie, neemOverActie, nieuweActieInPlanActie, planningBijwerkenActie, stelPlanVastActie, wijzigPlanActie,
 } from "@/app/acties";
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { tijd } from "@/components/LogboekLijst";
-import { ActiesTabel, ActiesTabs, ActieVelden, datum, Deadline, PersoonKeuze, PlanStatusLabel } from "@/components/Acties";
+import { ActiesTabel, ActiesTabs, ActieVelden, datum, Deadline, PlanStatusLabel, VerantwoordelijkeKeuze, Voortgang } from "@/components/Acties";
 
 export default async function PlanDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -77,28 +77,32 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
 
       {beheer && keuzes && (
         <>
-          {p.vorig && p.overname.length > 0 && (
+          {p.overname.length > 0 && (
             <section className="vak vak-invoer geen-print">
-              <h2>Overnemen uit {p.vorig.naam} ({p.overname.length} niet uitgevoerd)</h2>
+              <h2>Voorstel voor dit plan ({p.overname.length} {p.overname.length === 1 ? "actie" : "acties"})</h2>
               <p className="uitleg">
-                Deze acties staan in {p.vorig.naam} en zijn nog niet uitgevoerd. Alles staat aangevinkt: vink uit wat je niet wil overnemen.
-                Het blijft dezelfde actie, met haar oorspronkelijke deadline. In {p.vorig.naam} blijft ze ook staan, als spoor van wat toen niet afgewerkt werd.
-                Achterstallige acties krijgen het label Achterstallig; klik op het i-tekentje voor de oorspronkelijke deadline.
+                Lopende acties die nog niet in dit plan staan: {p.vorig ? <>niet-uitgevoerde acties uit {p.vorig.naam} en </> : null}
+                acties met een gepland jaar {p.soort === "jap" ? `tot en met ${p.beginjaar}` : `tot en met ${p.eindjaar}`}.
+                Alles staat aangevinkt: vink uit wat je niet wil opnemen. Het blijft dezelfde actie, met haar oorspronkelijke deadline en gepland jaar.
+                {p.vorig && <> In {p.vorig.naam} blijft ze ook staan, als spoor van wat toen niet afgewerkt werd.</>}
+                {" "}Achterstallige acties krijgen het label Achterstallig; klik op het i-tekentje voor meer uitleg.
               </p>
-              <ActieFormulier actie={neemOverActie} knop="Aangevinkte acties overnemen">
+              <ActieFormulier actie={neemOverActie} knop="Aangevinkte acties opnemen">
                 <input type="hidden" name="bedrijfId" value={b} />
                 <input type="hidden" name="planId" value={p.id} />
                 <table className="tabel">
-                  <thead><tr><th>Overnemen</th><th>Nummer</th><th>Actie</th><th>Verantwoordelijke</th><th>Deadline</th><th>Voortgang</th></tr></thead>
+                  <thead><tr><th>Opnemen</th><th>Nummer</th><th>Actie</th><th>Waarom</th><th>Verantwoordelijke</th><th>Prioriteit</th><th>Timing</th><th>Voortgang</th></tr></thead>
                   <tbody>
                     {p.overname.map((a) => (
                       <tr key={a.id}>
                         <td><input type="checkbox" name="actieIds" value={a.id} defaultChecked aria-label={`${a.nummer} overnemen`} /></td>
                         <td className="nowrap"><Link href={`/gpp-jap/acties/${a.id}`}>{a.nummer}</Link></td>
                         <td>{a.titel}</td>
+                        <td className="uitleg">{a.reden}</td>
                         <td>{a.verantwoordelijke ?? <span className="uitleg">—</span>}</td>
+                        <td>{a.prioriteit ? PRIORITEIT_NAMEN[a.prioriteit as Prioriteit] : <span className="uitleg">—</span>}</td>
                         <td><Deadline a={a} /></td>
-                        <td>{a.voortgang} %</td>
+                        <td><Voortgang waarde={a.voortgang} status={a.status} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -117,7 +121,7 @@ export default async function PlanDetail({ params }: { params: Promise<{ id: str
                   <ActieFormulier actie={planningBijwerkenActie} knop="Bewaren" className="planregel" behoudInvoer>
                     <input type="hidden" name="bedrijfId" value={b} />
                     <input type="hidden" name="actieId" value={a.id} />
-                    <PersoonKeuze personen={keuzes.personen} waarde={a.verantwoordelijkeId} />
+                    <VerantwoordelijkeKeuze keuzes={keuzes} waarde={a} />
                     <label>Deadline<input type="date" name="deadline" defaultValue={a.deadline ?? ""} /></label>
                     <label>Voortgang (%)<input type="number" name="voortgang" min={0} max={99} step={5} defaultValue={a.voortgang} /></label>
                   </ActieFormulier>

@@ -282,3 +282,41 @@ export function categorieCode(naam: string, bestaand: Iterable<string>): string 
   if (!set.has(basis)) return basis;
   for (let i = 2; ; i++) if (!set.has(`${basis}_${i}`)) return `${basis}_${i}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Kenmerken voor de beschrijving van de organisatie (GPP/JAP)          */
+/* ------------------------------------------------------------------ */
+
+/** Categorie van de onderneming (Codex boek II, titel 1). TE VALIDEREN: KIS berekent ze niet. */
+export const CATEGORIEEN_ONDERNEMING = [
+  { code: "A", naam: "Groep A" },
+  { code: "B", naam: "Groep B" },
+  { code: "C", naam: "Groep C" },
+  { code: "D", naam: "Groep D" },
+] as const;
+
+/** Opleidingsniveau van de interne preventieadviseur. TE VALIDEREN. */
+export const IPA_OPLEIDINGSNIVEAUS = [
+  { code: "geen", naam: "Geen specifieke vorming" },
+  { code: "basisvorming", naam: "Basisvorming" },
+  { code: "niveau_2", naam: "Aanvullende vorming niveau II" },
+  { code: "niveau_1", naam: "Aanvullende vorming niveau I" },
+] as const;
+
+export function categorieNaam(code: string | null | undefined): string | null {
+  return code ? CATEGORIEEN_ONDERNEMING.find((c) => c.code === code)?.naam ?? code : null;
+}
+export function opleidingsniveauNaam(code: string | null | undefined): string | null {
+  return code ? IPA_OPLEIDINGSNIVEAUS.find((c) => c.code === code)?.naam ?? code : null;
+}
+
+export function controleerKenmerken(i: { aantalWerknemers?: string | number | null; categorieOnderneming?: string | null; ipaOpleidingsniveau?: string | null }) {
+  const t = String(i.aantalWerknemers ?? "").replace(/[.\s]/g, "").trim();
+  const aantal = t ? Number(t) : null;
+  if (aantal !== null && (!Number.isInteger(aantal) || aantal < 0 || aantal > 1000000)) throw new KisFout("Geef het aantal werknemers als geheel getal.");
+  const cat = (i.categorieOnderneming ?? "").trim();
+  if (cat && !CATEGORIEEN_ONDERNEMING.some((c) => c.code === cat)) throw new KisFout("Onbekende categorie.");
+  const niv = (i.ipaOpleidingsniveau ?? "").trim();
+  if (niv && !IPA_OPLEIDINGSNIVEAUS.some((c) => c.code === niv)) throw new KisFout("Onbekend opleidingsniveau.");
+  return { aantalWerknemers: aantal, categorieOnderneming: cat || null, ipaOpleidingsniveau: niv || null };
+}

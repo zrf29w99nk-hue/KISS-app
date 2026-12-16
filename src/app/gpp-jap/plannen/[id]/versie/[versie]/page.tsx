@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { haalVaststelling } from "@/kern/plannen";
-import { ACTIE_STATUS_NAMEN, PLAN_SOORT_NAMEN, PRIORITEIT_NAMEN, type ActieStatus, type PlanSoort, type Prioriteit } from "@/kern/actie-regels";
+import { functieNaam, ACTIE_STATUS_NAMEN, PLAN_SOORT_NAMEN, PRIORITEIT_NAMEN, type ActieStatus, type PlanSoort, type Prioriteit } from "@/kern/actie-regels";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { tijd } from "@/components/LogboekLijst";
 import { datum } from "@/components/Acties";
@@ -33,8 +33,8 @@ export default async function Vaststelling({ params }: { params: Promise<{ id: s
             <tr key={a.id}>
               <td className="nowrap">{a.nummer}</td>
               <td>{a.titel}</td>
-              <td>{a.verantwoordelijke ?? "—"}</td>
-              <td>{datum(a.deadline) || "—"}</td>
+              <td>{a.verantwoordelijke ?? functieNaam(a.verantwoordelijke_functie) ?? "—"}</td>
+              <td>{datum(a.deadline) || (a.gepland_jaar ? `in ${a.gepland_jaar}` : "—")}</td>
               <td>{a.prioriteit ? PRIORITEIT_NAMEN[a.prioriteit as Prioriteit] : "—"}</td>
               <td>{a.domein ?? "—"}</td>
               <td>{ACTIE_STATUS_NAMEN[a.status as ActieStatus] ?? a.status}</td>

@@ -144,3 +144,12 @@ details.info .info-tekst {
 }
 .enkel-print { display: none; }
 @media print { details.info { display: none; } .enkel-print { display: inline; } }
+
+/* Voortgang als cirkeltje met kleurcode (○◔◑◕●) */
+.cirkel { display: inline-block; vertical-align: -3px; }
+.cirkel-0 { color: #c0392b; }
+.cirkel-1 { color: #e67e22; }
+.cirkel-2 { color: #d4a017; }
+.cirkel-3 { color: #7cb342; }
+.cirkel-4 { color: #2e7d32; }
+.cirkel-geschrapt { color: #8a8f98; }

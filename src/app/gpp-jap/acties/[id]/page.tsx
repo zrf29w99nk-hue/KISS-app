@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { actiefBedrijf } from "@/kern/sessie";
+import { heeftRecht } from "@/kern/rechten";
 import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
-import { actieKeuzes, haalActie } from "@/kern/acties";
+import { actieKeuzes, documentenVanActie, haalActie } from "@/kern/acties";
+import { lijstDocumenten } from "@/kern/documenten";
 import {
   ACTIE_GEBEURTENIS_NAMEN, ACTIE_STATUS_NAMEN, ACTIE_VELD_NAMEN, EFFECTIVITEIT_NAMEN, EFFECTIVITEIT_UITLEG, MAX_EVALUATIE, MAX_NOTITIE, MAX_REDEN, OPVOLG_STATUSSEN, PRIORITEIT_NAMEN, planNaam,
-  vandaagInBelgie, type Prioriteit,
+  codexBoekNaam, functieNaam, vandaagInBelgie, type Prioriteit,
 } from "@/kern/actie-regels";
 import { KOPPELTYPE_NAMEN } from "@/kern/logboek-verwerking";
 import {
-  actieBijlagenActie, evalueerActieActie, haalUitPlanActie, vervolgactieActie, neemOpInPlanActie, schrapActieActie, verwijderActieBijlageActie, volgActieOpActie, wijzigActieActie,
+  koppelDocumentActie, ontkoppelDocumentActie, actieBijlagenActie, evalueerActieActie, haalUitPlanActie, vervolgactieActie, neemOpInPlanActie, schrapActieActie, verwijderActieBijlageActie, volgActieOpActie, wijzigActieActie,
   wisActieActie,
 } from "@/app/acties";
 import { ActieFormulier } from "@/components/ActieFormulier";
@@ -23,7 +25,9 @@ type Zoek = Record<string, string | string[] | undefined>;
 function waarde(veld: string, x: unknown, namen: Record<string, string>): string {
   if (x === null || x === undefined || x === "") return "leeg";
   const t = String(x);
-  if (veld === "verantwoordelijke_id" || veld === "eenheid_id") return namen[t] ?? "(onbekend)";
+  if (["verantwoordelijke_id", "eenheid_id", "verantwoordelijke_eenheid_id", "verantwoordelijke_extern_id"].includes(veld)) return namen[t] ?? "(onbekend)";
+  if (veld === "verantwoordelijke_functie") return functieNaam(t) ?? t;
+  if (veld === "codex_boek") return codexBoekNaam(t) ?? t;
   if (veld === "deadline" || veld === "uitgevoerd_op") return datum(t);
   if (veld === "status") return ACTIE_STATUS_NAMEN[t as keyof typeof ACTIE_STATUS_NAMEN] ?? t;
   if (veld === "prioriteit") return PRIORITEIT_NAMEN[t as Prioriteit] ?? t;
@@ -57,6 +61,10 @@ export default async function ActieDetail({ params, searchParams }: { params: Pr
   const a = await haalActie(ctx, id);
   if (!a) notFound();
   const keuzes = a.magBeheren ? await actieKeuzes(ctx) : null;
+  const documenten = await documentenVanActie(ctx, a.id);
+  const kiesbareDocumenten = a.magBeheren && heeftRecht(ctx, "bibliotheek.lezen")
+    ? (await lijstDocumenten(ctx, { weergave: "alles", limiet: 500 })).filter((d) => !documenten.some((x) => x.documentId === d.id))
+    : [];
   const b = ctx.bedrijf.id;
   const lopend = a.status === "open" || a.status === "in_uitvoering";
   const nietInPlan = keuzes?.plannen.filter((p) => !a.plannen.some((x) => x.planId === p.id)) ?? [];
@@ -69,8 +77,8 @@ export default async function ActieDetail({ params, searchParams }: { params: Pr
       {sp.nieuw === "logboek" && <p className="ok" role="status">Actie aangemaakt en gekoppeld aan het logboekitem.</p>}
       {a.onvolledig && (
         <div className="melding melding-concept">
-          <p><strong>Planning onvolledig.</strong> {!a.verantwoordelijkeId && "Er is nog geen verantwoordelijke. "}
-            {!a.deadline && "Er is nog geen deadline. "}
+          <p><strong>Planning onvolledig.</strong> {!a.verantwoordelijke && "Er is nog geen verantwoordelijke. "}
+            {!a.deadline && !a.geplandJaar && "Er is nog geen deadline of gepland jaar. "}
             {a.plannen.length === 0 && "De actie staat nog in geen enkel plan. "}
             {a.magBeheren ? "Vul dit hieronder aan wanneer je het weet; het is niet verplicht." : "Iemand die acties beheert, vult dit aan."}</p>
         </div>
@@ -81,12 +89,19 @@ export default async function ActieDetail({ params, searchParams }: { params: Pr
         <dt>Status</dt><dd><ActieStatusLabel status={a.status} />
           {a.status === "uitgevoerd" && a.uitgevoerdOp && <> op {datum(a.uitgevoerdOp)}</>}
           {a.status === "geschrapt" && <span className="uitleg"> · {a.geschraptReden}</span>}</dd>
-        <dt>Voortgang</dt><dd><Voortgang waarde={a.voortgang} /></dd>
-        <dt>Verantwoordelijke</dt><dd>{a.verantwoordelijke ?? <span className="uitleg">Nog niet bepaald</span>}</dd>
-        <dt>Deadline</dt><dd><Deadline a={a} /></dd>
+        <dt>Voortgang</dt><dd><Voortgang waarde={a.voortgang} status={a.status} /></dd>
+        <dt>Verantwoordelijke</dt><dd>{a.verantwoordelijke ?? <span className="uitleg">Nog niet bepaald</span>}
+          {a.verantwoordelijkeFunctie && <span className="uitleg"> (functie)</span>}
+          {a.verantwoordelijkeEenheidId && <span className="uitleg"> (afdeling of vestiging)</span>}
+          {a.verantwoordelijkeExternId && <span className="uitleg"> (externe organisatie)</span>}</dd>
+        <dt>Deadline</dt><dd>{a.deadline ? <Deadline a={{ ...a, geplandJaar: null }} /> : <span className="uitleg">Geen</span>}</dd>
+        <dt>Gepland jaar</dt><dd>{a.geplandJaar ?? <span className="uitleg">Niet bepaald</span>}
+          {a.geplandJaar && <span className="uitleg">{a.geplandJaarManueel ? " (gekozen)" : " (automatisch volgens prioriteit)"}</span>}
+          {lopend && a.geplandJaar && a.geplandJaar < Number(vandaagInBelgie().slice(0, 4)) && <> <span className="badge badge-verstreken">Achterstallig</span></>}</dd>
         <dt>Prioriteit</dt><dd>{a.prioriteit ? PRIORITEIT_NAMEN[a.prioriteit as Prioriteit] : <span className="uitleg">Niet bepaald</span>}</dd>
         <dt>Vestiging of afdeling</dt><dd>{a.eenheid ?? <span className="uitleg">Hele bedrijf / niet bepaald</span>}</dd>
         <dt>Domein</dt><dd>{a.domein ?? <span className="uitleg">Niet bepaald</span>}</dd>
+        <dt>Codexboek</dt><dd>{codexBoekNaam(a.codexBoek) ?? <span className="uitleg">Niet bepaald</span>}</dd>
         {a.middelen && <><dt>Geraamde middelen</dt><dd>{a.middelen}</dd></>}
         <dt>Plannen</dt>
         <dd>{a.plannen.length === 0 ? <span className="uitleg">Niet ingepland</span>
@@ -184,6 +199,35 @@ export default async function ActieDetail({ params, searchParams }: { params: Pr
       )}
       {a.magOpvolgen && (
         <BijlagenToevoegen actie={actieBijlagenActie} bedrijfId={b} itemId={a.id} regels={{ maxGrootte: MAX_GROOTTE, extensies: TOEGELATEN_EXTENSIES }} />
+      )}
+
+      <h2>Intern beschikbaar document</h2>
+      {documenten.length === 0 ? <p className="uitleg">Geen document gekoppeld.</p> : (
+        <ul>
+          {documenten.map((d) => (
+            <li key={d.koppelingId}>
+              {d.zichtbaar ? <><Link href={`/bibliotheek/${d.documentId}`}>{d.nummer}</Link> · {d.titel}
+                {!d.geldendeVersie && <span className="uitleg"> (nog geen geldende versie)</span>}</>
+                : <span className="uitleg">Een document uit de bibliotheek (niet zichtbaar voor jou)</span>}
+              {a.magBeheren && (
+                <ActieFormulier actie={ontkoppelDocumentActie} knop="Loskoppelen" className="formulier-rij inline" gevaar>
+                  <input type="hidden" name="bedrijfId" value={b} />
+                  <input type="hidden" name="actieId" value={a.id} />
+                  <input type="hidden" name="koppelingId" value={d.koppelingId} />
+                </ActieFormulier>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {a.magBeheren && kiesbareDocumenten.length > 0 && (
+        <ActieFormulier actie={koppelDocumentActie} knop="Document koppelen" className="formulier-rij">
+          <input type="hidden" name="bedrijfId" value={b} />
+          <input type="hidden" name="actieId" value={a.id} />
+          <select name="documentId" aria-label="Document uit de bibliotheek">
+            {kiesbareDocumenten.map((d) => <option key={d.id} value={d.id}>{d.nummer} · {d.titel}</option>)}
+          </select>
+        </ActieFormulier>
       )}
 
       {a.magBeheren && keuzes && (

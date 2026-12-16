@@ -26,8 +26,12 @@ import {
 } from "../src/kern/acties";
 import { actualiseerGpp, haalPlan, haalVaststelling, lijstPlannen, maakPlan, neemOverUitVorigPlan, stelPlanVast, wijzigPlan } from "../src/kern/plannen";
 import { domeinenVan, voegDomeinToe, zetDomeinActief } from "../src/kern/actie-domeinen";
+import { maakDocument } from "../src/kern/documenten";
+import { maakExterneOrganisatie } from "../src/kern/profiel-deel2";
+import { wijzigKenmerken } from "../src/kern/bedrijfsprofiel";
+import { documentenVanActie, koppelDocumentAanActie, ontkoppelDocumentVanActie } from "../src/kern/acties";
 import {
-  achterstallig, actieNummer, controleerActie, controleerPlan, controleerVoortgang, deadlineVerstreken, leesActieNummer, planningOnvolledig, planNaam,
+  achterstallig, actieNummer, controleerActie, leesVerantwoordelijke, standaardGeplandJaar, voortgangCirkel, controleerPlan, controleerVoortgang, deadlineVerstreken, leesActieNummer, planningOnvolledig, planNaam,
   planStatus, planVerschil, vandaagInBelgie, type Momentopname,
 } from "../src/kern/actie-regels";
 
@@ -66,6 +70,21 @@ describe("regels stap 8 zonder databank", () => {
     expect(achterstallig({ status: "open", eersteDeadline: "2026-09-30", deadline: "2026-09-30" }, "2026-06-01")).toBe(false);
     expect(achterstallig({ status: "uitgevoerd", eersteDeadline: "2026-03-31", deadline: "2026-03-31" }, "2026-06-01")).toBe(false);
     expect(achterstallig({ status: "open", eersteDeadline: null, deadline: null }, "2026-06-01")).toBe(false);
+  });
+
+  it("aanvullingen auditwerkboek: gepland jaar, verantwoordelijke, cirkeltjes", () => {
+    expect(standaardGeplandJaar("hoog", 2026)).toBe(2026);
+    expect(standaardGeplandJaar("middel", 2026)).toBe(2028);
+    expect(standaardGeplandJaar("laag", 2026)).toBe(2030);
+    expect(standaardGeplandJaar(null, 2026)).toBeNull();
+    expect(leesVerantwoordelijke("f:werkgever")).toMatchObject({ verantwoordelijkeFunctie: "werkgever", verantwoordelijkeId: null });
+    expect(() => leesVerantwoordelijke("f:onbestaand")).toThrow(/functie/);
+    expect(() => leesVerantwoordelijke("q:x")).toThrow(/verantwoordelijke/);
+    expect(leesVerantwoordelijke("")).toMatchObject({ verantwoordelijkeId: null, verantwoordelijkeFunctie: null });
+    expect([0, 20, 50, 75, 100].map((v) => voortgangCirkel(v).teken).join("")).toBe("○◔◑◕●");
+    expect(voortgangCirkel(40, "geschrapt").stap).toBe("geschrapt");
+    expect(achterstallig({ status: "open", eersteDeadline: null, deadline: null, geplandJaar: 2025 }, "2026-06-01")).toBe(true);
+    expect(planningOnvolledig({ status: "open", verantwoordelijkeFunctie: "werkgever", deadline: null, geplandJaar: 2027 })).toBe(false);
   });
 
   it("plan: GPP altijd 5 jaar, JAP één jaar, standaardtitel", () => {
@@ -513,5 +532,113 @@ describe.skipIf(!metDatabank)("rollend GPP en overname (databank)", () => {
     expect(await neemOverUitVorigPlan(a, j2.id, [x.id, z.id])).toBe(1);
     expect((await haalPlan(a, j2.id))!.overname.map((r) => r.id)).toEqual([y.id]);
     expect((await haalPlan(a, j1.id))!.overname).toEqual([]);
+  });
+});
+
+describe.skipIf(!metDatabank)("aanvullingen uit het auditwerkboek (databank)", () => {
+  let c: postgres.Sql;
+  let map: string;
+  let admin: Gebruiker, uitvoerder: Gebruiker;
+  let A: string, pU: string;
+  const ctx = async (g: Gebruiker) => (await laadBedrijfsContext(g, A))!;
+  const jaar = Number(vandaagInBelgie().slice(0, 4));
+
+  beforeAll(async () => {
+    c = await bereidDatabankVoor();
+    map = await mkdtemp(path.join(tmpdir(), "kis-opslag-"));
+    zetOpslag(new LokaleOpslag(map));
+    const beheerder = await maakTestAccount(c, "Beheerder", { kisBeheerder: true });
+    admin = await maakTestAccount(c, "Admin");
+    uitvoerder = await maakTestAccount(c, "Uitvoerder");
+    A = (await maakBedrijf(beheerder.id, { naam: "Bedrijf A", beheerder: { email: admin.email, rol: "admin" } })).bedrijfId;
+    await kenToegangToe(await ctx(admin), { email: uitvoerder.email, rol: "gebruiker" });
+    pU = await maakPersoon(await ctx(admin), { voornaam: "Ulla", achternaam: "U", gebruikerId: uitvoerder.id });
+  });
+  afterAll(async () => { zetOpslag(undefined); await rm(map, { recursive: true, force: true }); await c?.end(); await sluitDb(); });
+
+  it("gepland jaar volgt de prioriteit vanaf het startjaar van het lopende GPP; manueel gaat voor", async () => {
+    const a = await ctx(admin);
+    // Zonder GPP: basis = dit jaar.
+    const los = await maakActie(a, { titel: "Los", prioriteit: "middel" });
+    expect((await haalActie(a, los.id))!.geplandJaar).toBe(jaar + 2);
+    await maakPlan(a, { soort: "gpp", beginjaar: jaar - 1 });
+    const hoog = await maakActie(a, { titel: "Hoog", prioriteit: "hoog" });
+    const laag = await maakActie(a, { titel: "Laag", prioriteit: "laag" });
+    const zelf = await maakActie(a, { titel: "Zelf", prioriteit: "hoog", geplandJaar: String(jaar + 3) });
+    expect((await haalActie(a, hoog.id))!).toMatchObject({ geplandJaar: jaar - 1, geplandJaarManueel: false, achterstallig: true });
+    expect((await haalActie(a, laag.id))!.geplandJaar).toBe(jaar + 3);
+    expect((await haalActie(a, zelf.id))!).toMatchObject({ geplandJaar: jaar + 3, geplandJaarManueel: true });
+    // Prioriteit wijzigen: automatisch jaar volgt, manueel jaar blijft.
+    await wijzigActie(a, laag.id, { titel: "Laag", prioriteit: "middel" });
+    expect((await haalActie(a, laag.id))!.geplandJaar).toBe(jaar + 1);
+    await wijzigActie(a, zelf.id, { titel: "Zelf", prioriteit: "laag", geplandJaar: String(jaar + 3) });
+    expect((await haalActie(a, zelf.id))!.geplandJaar).toBe(jaar + 3);
+    await expect(maakActie(a, { titel: "Fout", geplandJaar: "1990" })).rejects.toThrow(/gepland jaar/);
+  });
+
+  it("nieuw JAP stelt acties voor volgens gepland jaar; opnemen in een JAP zet het jaar", async () => {
+    const a = await ctx(admin);
+    const jap = await maakPlan(a, { soort: "jap", beginjaar: jaar + 1 });
+    const p = (await haalPlan(a, jap.id))!;
+    const titels = p.overname.map((x) => x.titel).sort();
+    expect(titels).toEqual(["Hoog", "Laag"]); // Hoog (achterstallig) en Laag (nu middel: jaar + 1); niet Los (jaar + 2) of Zelf (jaar + 3)
+    expect(p.overname.find((x) => x.titel === "Hoog")!.reden).toMatch(/nog niet afgewerkt/);
+    const zelf = p.overname.length ? (await lijstActies(a, { zoek: "Zelf" }))[0] : null;
+    await neemOpInPlan(a, zelf!.id, jap.id);
+    expect((await haalActie(a, zelf!.id))!).toMatchObject({ geplandJaar: jaar + 1, geplandJaarManueel: true });
+    expect(await neemOverUitVorigPlan(a, jap.id, p.overname.map((x) => x.id))).toBe(2);
+    // Een vroeger jaar blijft staan (spoor van het doorschuiven).
+    const hoog = (await lijstActies(a, { zoek: "Hoog" }))[0];
+    expect(hoog.geplandJaar).toBe(jaar - 1);
+    expect((await haalPlan(a, jap.id))!.overname).toEqual([]);
+  });
+
+  it("verantwoordelijke kan een functie, afdeling of externe organisatie zijn; Mijn taken enkel voor een persoon", async () => {
+    const a = await ctx(admin);
+    const afd = await maakEenheid(a, { soort: "afdeling", naam: "Technische dienst" });
+    const ext = await maakExterneOrganisatie(a, { soort: "edpbw", naam: "Externe dienst X" });
+    const f = await maakActie(a, { titel: "Beleidsverklaring", verantwoordelijke: "f:werkgever", deadline: "2027-01-31" });
+    const e = await maakActie(a, { titel: "Keuring", verantwoordelijke: `e:${afd}` });
+    const x = await maakActie(a, { titel: "Risicoanalyse", verantwoordelijke: `x:${ext}` });
+    const p = await maakActie(a, { titel: "Persoonlijk", verantwoordelijke: `p:${pU}` });
+    expect((await haalActie(a, f.id))!).toMatchObject({ verantwoordelijke: "Werkgever", onvolledig: false });
+    expect((await haalActie(a, e.id))!.verantwoordelijke).toBe("Technische dienst");
+    expect((await haalActie(a, x.id))!.verantwoordelijke).toBe("Externe dienst X");
+    expect((await lijstActies(a, { verantwoordelijke: "f:werkgever" })).map((r) => r.id)).toEqual([f.id]);
+    expect((await mijnTaken(await ctx(uitvoerder))).taken.map((t) => t.id)).toEqual([p.id]);
+    // Wissel van soort: de vorige verantwoordelijke verdwijnt.
+    await werkPlanningBij(a, f.id, { verantwoordelijke: `e:${afd}`, deadline: "", voortgang: "25" });
+    expect((await haalActie(a, f.id))!).toMatchObject({ verantwoordelijkeFunctie: null, verantwoordelijkeEenheidId: afd });
+    const h = (await haalActie(a, f.id))!.historiek.find((g) => g.soort === "gewijzigd")!.gegevens as { wijzigingen: { veld: string }[] };
+    expect(h.wijzigingen.map((w) => w.veld)).toEqual(expect.arrayContaining(["verantwoordelijke_functie", "verantwoordelijke_eenheid_id"]));
+    await expect(c`update actie set verantwoordelijke_functie = 'werkgever', verantwoordelijke_id = ${pU} where id = ${f.id}`).rejects.toThrow(/actie_een_verantwoordelijke/);
+    await expect(maakActie(a, { titel: "Fout", verantwoordelijke: "f:onbestaand" })).rejects.toThrow(/functie/);
+  });
+
+  it("Codexboek, voortgang en document uit de bibliotheek", async () => {
+    const a = await ctx(admin);
+    const r = await maakActie(a, { titel: "Brandblussers", codexBoek: "III" });
+    expect((await haalActie(a, r.id))!.codexBoek).toBe("III");
+    expect((await lijstActies(a, { codexBoek: "III" })).map((x) => x.id)).toEqual([r.id]);
+    await expect(maakActie(a, { titel: "Fout", codexBoek: "XI" })).rejects.toThrow(/Codexboek/);
+    const doc = await maakDocument(a, { titel: "Keuringsverslag" }, { naam: "k.pdf", inhoud: new TextEncoder().encode("%PDF-1.4\nx\n%%EOF") });
+    await koppelDocumentAanActie(a, r.id, doc.id);
+    await koppelDocumentAanActie(a, r.id, doc.id); // tweede keer: geen dubbele koppeling
+    const docs = await documentenVanActie(a, r.id);
+    expect(docs).toHaveLength(1);
+    expect(docs[0]).toMatchObject({ zichtbaar: true, titel: "Keuringsverslag", nummer: doc.nummer });
+    await expect(koppelDocumentAanActie(await ctx(uitvoerder), r.id, doc.id)).rejects.toBeInstanceOf(GeenToegang);
+    await ontkoppelDocumentVanActie(a, docs[0].koppelingId);
+    expect(await documentenVanActie(a, r.id)).toEqual([]);
+  });
+
+  it("bedrijfsprofiel: aantal werknemers, categorie en opleidingsniveau IPA", async () => {
+    const a = await ctx(admin);
+    await wijzigKenmerken(a, { aantalWerknemers: "48", categorieOnderneming: "C", ipaOpleidingsniveau: "basisvorming" });
+    expect(await c`select aantal_werknemers, categorie_onderneming, ipa_opleidingsniveau from bedrijf where id = ${A}`)
+      .toEqual([{ aantal_werknemers: 48, categorie_onderneming: "C", ipa_opleidingsniveau: "basisvorming" }]);
+    await expect(wijzigKenmerken(a, { categorieOnderneming: "E" })).rejects.toThrow(/categorie/);
+    await expect(wijzigKenmerken(a, { aantalWerknemers: "-3" })).rejects.toThrow(/werknemers/);
+    await expect(wijzigKenmerken(await ctx(uitvoerder), { aantalWerknemers: "1" })).rejects.toBeInstanceOf(GeenToegang);
   });
 });

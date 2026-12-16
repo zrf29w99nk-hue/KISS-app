@@ -101,6 +101,12 @@ export const bedrijf = pgTable("bedrijf", {
   noodVerzamelplaats: text("nood_verzamelplaats"),
   noodEhbo: text("nood_ehbo"),
   noodNummers: text("nood_nummers"),
+  /* Stap 8 (aanvulling 16/12): gegevens voor de beschrijving van de organisatie in GPP/JAP. */
+  aantalWerknemers: integer("aantal_werknemers"),
+  /** Categorie van de onderneming (A, B, C of D; Codex boek II, te valideren). */
+  categorieOnderneming: text("categorie_onderneming"),
+  /** Opleidingsniveau van de interne preventieadviseur (code, te valideren). */
+  ipaOpleidingsniveau: text("ipa_opleidingsniveau"),
 });
 
 /**
@@ -734,7 +740,24 @@ export const actie = pgTable("actie", {
   titel: text("titel").notNull(),
   omschrijving: text("omschrijving"),
   verantwoordelijkeId: uuid("verantwoordelijke_id"),
+  /**
+   * Of een andere soort verantwoordelijke (BESLIST Rob, 16/12/2026): een
+   * functie (code uit VERANTWOORDELIJKE_FUNCTIES), een afdeling/vestiging of
+   * een externe organisatie. Hoogstens één van de vier is ingevuld. Enkel een
+   * persoon met een account ziet de actie in Mijn taken.
+   */
+  verantwoordelijkeFunctie: text("verantwoordelijke_functie"),
+  verantwoordelijkeEenheidId: uuid("verantwoordelijke_eenheid_id"),
+  verantwoordelijkeExternId: uuid("verantwoordelijke_extern_id"),
   deadline: date("deadline"),
+  /**
+   * Gepland jaar (BESLIST Rob, 16/12/2026). Zonder manuele keuze volgt het uit
+   * de prioriteit: HOOG = startjaar van het GPP, MIDDEL +2, LAAG +4.
+   */
+  geplandJaar: integer("gepland_jaar"),
+  geplandJaarManueel: boolean("gepland_jaar_manueel").notNull().default(false),
+  /** Codexboek I-X of "andere" (naast het domein). */
+  codexBoek: text("codex_boek"),
   /** Eerste deadline die ooit ingevuld werd (gezet door de databank), om uitstel zichtbaar te maken. */
   eersteDeadline: date("eerste_deadline"),
   /** hoog, middel, laag of leeg. */
@@ -770,6 +793,8 @@ export const actie = pgTable("actie", {
   unique("actie_nummer").on(t.bedrijfId, t.jaar, t.volgnummer),
   foreignKey({ name: "actie_verantwoordelijke_fk", columns: [t.verantwoordelijkeId, t.bedrijfId], foreignColumns: [persoon.id, persoon.bedrijfId] }).onDelete("restrict"),
   foreignKey({ name: "actie_eenheid_fk", columns: [t.eenheidId, t.bedrijfId], foreignColumns: [organisatieEenheid.id, organisatieEenheid.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "actie_verantw_eenheid_fk", columns: [t.verantwoordelijkeEenheidId, t.bedrijfId], foreignColumns: [organisatieEenheid.id, organisatieEenheid.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "actie_verantw_extern_fk", columns: [t.verantwoordelijkeExternId, t.bedrijfId], foreignColumns: [externeOrganisatie.id, externeOrganisatie.bedrijfId] }).onDelete("restrict"),
   foreignKey({ name: "actie_domein_fk", columns: [t.bedrijfId, t.domein], foreignColumns: [actieDomein.bedrijfId, actieDomein.code] }).onDelete("restrict"),
   index("actie_bedrijf_idx").on(t.bedrijfId, t.status, t.deadline),
   index("actie_verantwoordelijke_idx").on(t.bedrijfId, t.verantwoordelijkeId),

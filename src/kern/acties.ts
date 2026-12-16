@@ -18,18 +18,20 @@
 import { and, asc, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { metBedrijf, type Tx } from "@/db";
 import {
-  actie, actieBron, actieDomein, actieGebeurtenis, bestand, bestandGebruik, koppeling, logboekitem, organisatieEenheid,
+  actie, actieBron, actieDomein, actieGebeurtenis, bestand, bestandGebruik, externeOrganisatie, koppeling, logboekitem, organisatieEenheid,
   persoon, plan, planopname, user,
 } from "@/db/schema";
 import { heeftRecht } from "./rechten";
 import { metNieuweBestanden, registreerGebruikInTx, vertaalDatabankfout, type NieuwBestand } from "./bestanden";
 import { leesItem } from "./logboek";
+import { lijstDocumenten } from "./documenten";
 import { logboekNummer, MAX_BIJLAGEN, MAX_BIJLAGEN_SAMEN } from "./logboek-regels";
 import { GeenToegang, KisFout, vereisRecht, type BedrijfsContext } from "./toegang";
 import {
   actieNummer, controleerActie, effectiviteit, MAX_EVALUATIE, controleerNotitie, controleerReden, controleerVoortgang, deadlineVerstreken, achterstallig, isActieStatus,
   leesActieNummer, leesDatum, OPVOLG_STATUSSEN, planningOnvolledig, planNaam, UUID, vandaagInBelgie,
-  type ActieInvoer, type ActieStatus,
+  CODEX_BOEKEN, functieNaam, leesVerantwoordelijke, standaardGeplandJaar, VERANTWOORDELIJKE_FUNCTIES,
+  type ActieInvoer, type ActieStatus, type GecontroleerdeActie, type Verantwoordelijke,
 } from "./actie-regels";
 
 export const EIGENAAR_ACTIE = "actie";
@@ -44,6 +46,10 @@ export function vertaalActiefout(e: unknown): never {
   const regels: [string, string][] = [
     ["KIS_PERSOON_INACTIEF", "Kies een actieve persoon uit het bedrijfsprofiel als verantwoordelijke."],
     ["actie_verantwoordelijke_fk", "Kies een persoon uit het bedrijfsprofiel als verantwoordelijke."],
+    ["KIS_VERANTW_EENHEID", "Kies een bestaande vestiging of afdeling als verantwoordelijke."],
+    ["KIS_VERANTW_EXTERN", "Kies een lopende externe organisatie als verantwoordelijke."],
+    ["actie_verantw_eenheid_fk", "Kies een vestiging of afdeling van dit bedrijf als verantwoordelijke."],
+    ["actie_verantw_extern_fk", "Kies een externe organisatie van dit bedrijf als verantwoordelijke."],
     ["KIS_EENHEID_OPGEHEVEN", "Deze vestiging of afdeling is opgeheven."],
     ["actie_eenheid_fk", "Onbekende vestiging of afdeling."],
     ["KIS_DOMEIN_ONGELDIG", "Dit domein bestaat niet (meer) of is uitgeschakeld."],
@@ -78,7 +84,11 @@ async function mijnPersonen(tx: Tx, ctx: BedrijfsContext): Promise<string[]> {
   return r.map((x) => x.id);
 }
 
-const verantwoordelijkeNaam = sql<string | null>`(select p.voornaam || ' ' || p.achternaam from persoon p where p.id = ${actie.verantwoordelijkeId})`;
+/** Naam van de verantwoordelijke als persoon, afdeling/vestiging of externe organisatie (een functie: zie verrijk). */
+const verantwoordelijkeNaam = sql<string | null>`coalesce(
+  (select p.voornaam || ' ' || p.achternaam from persoon p where p.id = ${actie.verantwoordelijkeId}),
+  (select e.naam from organisatie_eenheid e where e.id = ${actie.verantwoordelijkeEenheidId}),
+  (select x.naam from externe_organisatie x where x.id = ${actie.verantwoordelijkeExternId}))`;
 const domeinNaam = sql<string | null>`(select d.naam from actie_domein d where d.bedrijf_id = ${actie.bedrijfId} and d.code = ${actie.domein})`;
 const eenheidNaam = sql<string | null>`(select e.naam from organisatie_eenheid e where e.id = ${actie.eenheidId})`;
 /** Actieve plannen van een actie, als "GPP 2026–2030, JAP 2026". */
@@ -91,7 +101,10 @@ const plannenVan = sql<string | null>`(select string_agg(case when p.soort = 'ja
 const lijstVelden = {
   id: actie.id, jaar: actie.jaar, volgnummer: actie.volgnummer, titel: actie.titel, status: actie.status,
   voortgang: actie.voortgang, deadline: actie.deadline, eersteDeadline: actie.eersteDeadline, prioriteit: actie.prioriteit,
-  verantwoordelijkeId: actie.verantwoordelijkeId, verantwoordelijke: verantwoordelijkeNaam, domein: domeinNaam,
+  verantwoordelijkeId: actie.verantwoordelijkeId, verantwoordelijkeFunctie: actie.verantwoordelijkeFunctie,
+  verantwoordelijkeEenheidId: actie.verantwoordelijkeEenheidId, verantwoordelijkeExternId: actie.verantwoordelijkeExternId,
+  verantwoordelijke: verantwoordelijkeNaam, domein: domeinNaam, geplandJaar: actie.geplandJaar, geplandJaarManueel: actie.geplandJaarManueel,
+  codexBoek: actie.codexBoek,
   eenheid: eenheidNaam, uitgevoerdOp: actie.uitgevoerdOp, plannen: plannenVan, vervolgNodig: actie.vervolgNodig,
   vervolgacties: sql<number>`(select count(*)::int from koppeling k where k.bedrijf_id = "actie"."bedrijf_id" and k.ontkoppeld_op is null
     and k.bron_type = 'actie' and k.bron_id = "actie"."id"::text and k.doel_type = 'actie')`,
@@ -99,9 +112,9 @@ const lijstVelden = {
 
 export type ActieRij = Awaited<ReturnType<typeof lijstActies>>[number];
 
-function verrijk<T extends { jaar: number; volgnummer: number; status: string; verantwoordelijkeId: string | null; deadline: string | null;
-  eersteDeadline: string | null; vervolgNodig: boolean; vervolgacties: number }>(r: T, vandaag: string) {
-  return { ...r, nummer: actieNummer(r), onvolledig: planningOnvolledig(r), verstreken: deadlineVerstreken(r, vandaag),
+function verrijk<T extends Verantwoordelijke & { jaar: number; volgnummer: number; status: string; deadline: string | null;
+  eersteDeadline: string | null; geplandJaar: number | null; vervolgNodig: boolean; vervolgacties: number; verantwoordelijke: string | null }>(r: T, vandaag: string) {
+  return { ...r, verantwoordelijke: r.verantwoordelijke ?? functieNaam(r.verantwoordelijkeFunctie), nummer: actieNummer(r), onvolledig: planningOnvolledig(r), verstreken: deadlineVerstreken(r, vandaag),
     achterstallig: achterstallig(r, vandaag), effectiviteit: effectiviteit(r, r.vervolgacties) };
 }
 
@@ -110,6 +123,9 @@ export interface ActieFilter {
   /** "lopend" (standaard: open + in uitvoering), "alle" of een status. */
   status?: string;
   verantwoordelijkeId?: string;
+  /** Keuzelijstwaarde p:/f:/e:/x: (alle soorten verantwoordelijke). */
+  verantwoordelijke?: string;
+  codexBoek?: string;
   planId?: string;
   /** "te_plannen", "verstreken", "achterstallig", "niet_ingepland", "vervolg_nodig", "doeltreffend". */
   bijzonder?: string;
@@ -131,6 +147,16 @@ function filterVoorwaarden(ctx: BedrijfsContext, f: ActieFilter): (SQL | undefin
       : or(ilike(actie.titel, `%${zoek.replace(/[\\%_]/g, (c) => `\\${c}`)}%`), ilike(actie.omschrijving, `%${zoek.replace(/[\\%_]/g, (c) => `\\${c}`)}%`)));
   }
   if (f.verantwoordelijkeId && UUID.test(f.verantwoordelijkeId)) v.push(eq(actie.verantwoordelijkeId, f.verantwoordelijkeId));
+  if (f.verantwoordelijke) {
+    try {
+      const w = leesVerantwoordelijke(f.verantwoordelijke);
+      if (w.verantwoordelijkeId) v.push(eq(actie.verantwoordelijkeId, w.verantwoordelijkeId));
+      else if (w.verantwoordelijkeFunctie) v.push(eq(actie.verantwoordelijkeFunctie, w.verantwoordelijkeFunctie));
+      else if (w.verantwoordelijkeEenheidId) v.push(eq(actie.verantwoordelijkeEenheidId, w.verantwoordelijkeEenheidId));
+      else if (w.verantwoordelijkeExternId) v.push(eq(actie.verantwoordelijkeExternId, w.verantwoordelijkeExternId));
+    } catch { /* onbekende filterwaarde: negeren */ }
+  }
+  if (f.codexBoek && CODEX_BOEKEN.some((b) => b.code === f.codexBoek)) v.push(eq(actie.codexBoek, f.codexBoek));
   if (f.eenheidId && UUID.test(f.eenheidId)) v.push(eq(actie.eenheidId, f.eenheidId));
   if (f.domein && /^[a-z0-9_]{1,40}$/.test(f.domein)) v.push(eq(actie.domein, f.domein));
   if (f.prioriteit && ["hoog", "middel", "laag"].includes(f.prioriteit)) v.push(eq(actie.prioriteit, f.prioriteit));
@@ -138,11 +164,13 @@ function filterVoorwaarden(ctx: BedrijfsContext, f: ActieFilter): (SQL | undefin
     v.push(sql`exists (select 1 from planopname o where o.actie_id = "actie"."id" and o.plan_id = ${f.planId}::uuid and o.verwijderd_op is null)`);
   }
   if (f.bijzonder === "te_plannen") {
-    v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`(${actie.verantwoordelijkeId} is null or ${actie.deadline} is null)`);
+    v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`(num_nonnulls(${actie.verantwoordelijkeId}, ${actie.verantwoordelijkeFunctie},
+      ${actie.verantwoordelijkeEenheidId}, ${actie.verantwoordelijkeExternId}) = 0 or (${actie.deadline} is null and ${actie.geplandJaar} is null))`);
   } else if (f.bijzonder === "verstreken") {
     v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`${actie.deadline} < kis_vandaag()`);
   } else if (f.bijzonder === "achterstallig") {
-    v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`least(${actie.eersteDeadline}, ${actie.deadline}) < kis_vandaag()`);
+    v.push(inArray(actie.status, ["open", "in_uitvoering"]), sql`(least(${actie.eersteDeadline}, ${actie.deadline}) < kis_vandaag()
+      or ${actie.geplandJaar} < extract(year from kis_vandaag())::int)`);
   } else if (f.bijzonder === "vervolg_nodig" || f.bijzonder === "doeltreffend") {
     const vervolg = sql`(${actie.vervolgNodig} or exists (select 1 from koppeling k where k.bedrijf_id = "actie"."bedrijf_id" and k.ontkoppeld_op is null
       and k.bron_type = 'actie' and k.bron_id = "actie"."id"::text and k.doel_type = 'actie'))`;
@@ -213,7 +241,7 @@ export async function haalActie(ctx: BedrijfsContext, id: string) {
     const a = await leesActie(tx, ctx, id);
     if (!a) return null;
     const [namen] = await tx.select({
-      verantwoordelijke: verantwoordelijkeNaam, domein: domeinNaam, eenheid: eenheidNaam,
+      verantwoordelijke: sql<string | null>`coalesce(${verantwoordelijkeNaam}, null)`, domein: domeinNaam, eenheid: eenheidNaam,
       aangemaaktDoorNaam: sql<string>`(select u.name from auth_user u where u.id = ${actie.aangemaaktDoor})`,
       gewijzigdDoorNaam: sql<string>`(select u.name from auth_user u where u.id = ${actie.gewijzigdDoor})`,
     }).from(actie).where(eq(actie.id, a.id));
@@ -256,7 +284,9 @@ export async function haalActie(ctx: BedrijfsContext, id: string) {
     const ids = new Set<string>();
     for (const h of historiek) {
       for (const w of ((h.gegevens as { wijzigingen?: { veld: string; oud?: unknown; nieuw?: unknown }[] }).wijzigingen ?? [])) {
-        if (w.veld === "verantwoordelijke_id" || w.veld === "eenheid_id") for (const x of [w.oud, w.nieuw]) if (typeof x === "string") ids.add(x);
+        if (["verantwoordelijke_id", "eenheid_id", "verantwoordelijke_eenheid_id", "verantwoordelijke_extern_id"].includes(w.veld)) {
+          for (const x of [w.oud, w.nieuw]) if (typeof x === "string") ids.add(x);
+        }
       }
     }
     const idNamen: Record<string, string> = {};
@@ -265,6 +295,8 @@ export async function haalActie(ctx: BedrijfsContext, id: string) {
         .where(and(eq(persoon.bedrijfId, ctx.bedrijf.id), inArray(persoon.id, [...ids])))) idNamen[p.id] = p.n;
       for (const e of await tx.select({ id: organisatieEenheid.id, n: organisatieEenheid.naam }).from(organisatieEenheid)
         .where(and(eq(organisatieEenheid.bedrijfId, ctx.bedrijf.id), inArray(organisatieEenheid.id, [...ids])))) idNamen[e.id] = e.n;
+      for (const x of await tx.select({ id: externeOrganisatie.id, n: externeOrganisatie.naam }).from(externeOrganisatie)
+        .where(and(eq(externeOrganisatie.bedrijfId, ctx.bedrijf.id), inArray(externeOrganisatie.id, [...ids])))) idNamen[x.id] = x.n;
     }
     // Vervolgacties (deze actie → nieuwe actie) en "vervolg op" (andere actie → deze).
     const vervolg = await tx.select({ koppelingId: koppeling.id, bronId: koppeling.bronId, doelId: koppeling.doelId }).from(koppeling)
@@ -281,7 +313,7 @@ export async function haalActie(ctx: BedrijfsContext, id: string) {
     const magWissen = beheren && a.aangemaaktDoor === ctx.gebruiker.id
       && Date.now() - a.aangemaaktOp.getTime() < 24 * 3600 * 1000 && plannen.length === 0 && bronnenRuw.length === 0 && vervolg.length === 0;
     return {
-      ...a, ...namen, nummer: actieNummer(a), onvolledig: planningOnvolledig(a), verstreken: deadlineVerstreken(a, vandaag),
+      ...a, ...namen, verantwoordelijke: namen.verantwoordelijke ?? functieNaam(a.verantwoordelijkeFunctie), nummer: actieNummer(a), onvolledig: planningOnvolledig(a), verstreken: deadlineVerstreken(a, vandaag),
       achterstallig: achterstallig(a, vandaag),
       plannen: plannen.map((p) => ({ ...p, naam: planNaam(p) })), bronnen, bijlagen, historiek, idNamen,
       vervolgacties, vervolgVan, geevalueerdDoorNaam: evaluator?.naam ?? null, effectiviteit: effectiviteit(a, vervolgacties.length),
@@ -305,7 +337,11 @@ export async function actieKeuzes(ctx: BedrijfsContext) {
       .from(actieDomein).where(eq(actieDomein.bedrijfId, ctx.bedrijf.id)).orderBy(asc(actieDomein.volgorde), asc(actieDomein.naam));
     const plannen = await tx.select({ id: plan.id, soort: plan.soort, beginjaar: plan.beginjaar, eindjaar: plan.eindjaar, titel: plan.titel })
       .from(plan).where(eq(plan.bedrijfId, ctx.bedrijf.id)).orderBy(desc(plan.beginjaar), desc(plan.soort));
-    return { personen, eenheden, domeinen, plannen: plannen.map((p) => ({ ...p, naam: planNaam(p) })) };
+    const externen = await tx.select({ id: externeOrganisatie.id, naam: externeOrganisatie.naam,
+      actief: sql<boolean>`(${externeOrganisatie.tot} is null or ${externeOrganisatie.tot} >= kis_vandaag())` })
+      .from(externeOrganisatie).where(eq(externeOrganisatie.bedrijfId, ctx.bedrijf.id)).orderBy(asc(externeOrganisatie.naam));
+    return { personen, eenheden, domeinen, externen, functies: VERANTWOORDELIJKE_FUNCTIES,
+      plannen: plannen.map((p) => ({ ...p, naam: planNaam(p) })) };
   });
 }
 
@@ -361,10 +397,50 @@ async function zetToelichting(tx: Tx, t: string) {
 async function voegToeAanPlannen(tx: Tx, ctx: BedrijfsContext, actieId: string, planIds: string[]) {
   for (const planId of [...new Set(planIds)]) {
     if (!UUID.test(planId)) throw new KisFout("Onbekend plan.");
-    const [p] = await tx.select({ id: plan.id }).from(plan).where(and(eq(plan.id, planId), eq(plan.bedrijfId, ctx.bedrijf.id)));
+    const [p] = await tx.select({ id: plan.id, soort: plan.soort, beginjaar: plan.beginjaar }).from(plan)
+      .where(and(eq(plan.id, planId), eq(plan.bedrijfId, ctx.bedrijf.id)));
     if (!p) throw new KisFout("Onbekend plan.");
     await tx.insert(planopname).values({ bedrijfId: ctx.bedrijf.id, planId, actieId, opgenomenDoor: ctx.gebruiker.id });
+    if (p.soort === "jap") await zetGeplandJaarVoorJap(tx, ctx, actieId, p.beginjaar);
   }
+}
+
+/**
+ * Opgenomen in het JAP van jaar J: het gepland jaar wordt J als het nog leeg
+ * was of later lag (een bewuste keuze, dus manueel). Een vroeger gepland jaar
+ * blijft staan als spoor van het doorschuiven (en maakt de actie achterstallig).
+ */
+export async function zetGeplandJaarVoorJap(tx: Tx, ctx: BedrijfsContext, actieId: string, jaar: number) {
+  await tx.update(actie).set({ geplandJaar: jaar, geplandJaarManueel: true, gewijzigdOp: new Date(), gewijzigdDoor: ctx.gebruiker.id })
+    .where(and(eq(actie.id, actieId), eq(actie.bedrijfId, ctx.bedrijf.id),
+      or(isNull(actie.geplandJaar), sql`${actie.geplandJaar} > ${jaar}`)));
+}
+
+/**
+ * Basisjaar voor het gepland jaar volgens prioriteit: het startjaar van het
+ * lopende GPP (niet vervangen, omvat dit jaar), anders het huidige jaar.
+ */
+export async function geplandJaarBasis(tx: Tx, ctx: BedrijfsContext): Promise<number> {
+  const jaar = Number(vandaagInBelgie().slice(0, 4));
+  const [g] = await tx.select({ beginjaar: plan.beginjaar }).from(plan)
+    .where(and(eq(plan.bedrijfId, ctx.bedrijf.id), eq(plan.soort, "gpp"), sql`${plan.beginjaar} <= ${jaar}`, sql`${plan.eindjaar} >= ${jaar}`,
+      sql`not exists (select 1 from plan o where o.vorig_gpp_id = "plan"."id")`))
+    .orderBy(desc(plan.beginjaar)).limit(1);
+  return g?.beginjaar ?? jaar;
+}
+
+/**
+ * Vul het automatische gepland jaar in (geen manuele keuze): volgens
+ * prioriteit, anders leeg. Komt de nieuwe actie meteen in een JAP, dan geldt
+ * dat jaar (als het vroeger ligt), zodat de historiek niet meteen een wijziging toont.
+ */
+async function metGeplandJaar(tx: Tx, ctx: BedrijfsContext, g: GecontroleerdeActie, planIds: string[] = []): Promise<GecontroleerdeActie> {
+  const r = g.geplandJaarManueel ? g : { ...g, geplandJaar: standaardGeplandJaar(g.prioriteit, await geplandJaarBasis(tx, ctx)) };
+  const ids = planIds.filter((x) => UUID.test(x));
+  if (!ids.length) return r;
+  const [j] = await tx.select({ jaar: sql<number | null>`min(${plan.beginjaar})` }).from(plan)
+    .where(and(eq(plan.bedrijfId, ctx.bedrijf.id), eq(plan.soort, "jap"), inArray(plan.id, ids)));
+  return j?.jaar != null && (r.geplandJaar === null || r.geplandJaar > j.jaar) ? { ...r, geplandJaar: j.jaar, geplandJaarManueel: true } : r;
 }
 
 /** Nieuwe actie (module bewerken), eventueel meteen in een of meer plannen. */
@@ -373,7 +449,7 @@ export async function maakActie(ctx: BedrijfsContext, invoer: ActieInvoer, optie
   const g = controleerActie(invoer);
   return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const [r] = await tx.insert(actie).values({
-      bedrijfId: ctx.bedrijf.id, ...g, jaar: 0, volgnummer: 0, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
+      bedrijfId: ctx.bedrijf.id, ...(await metGeplandJaar(tx, ctx, g, opties.planIds ?? [])), jaar: 0, volgnummer: 0, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
     }).returning({ id: actie.id, jaar: actie.jaar, volgnummer: actie.volgnummer });
     await voegToeAanPlannen(tx, ctx, r.id, opties.planIds ?? []);
     return { id: r.id, nummer: actieNummer(r) };
@@ -387,7 +463,10 @@ export async function wijzigActie(ctx: BedrijfsContext, id: string, invoer: Acti
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const a = await leesActie(tx, ctx, id, { vergrendel: true });
     if (!a) throw new KisFout("Onbekende actie.");
-    await tx.update(actie).set({ ...g, gewijzigdOp: new Date(), gewijzigdDoor: ctx.gebruiker.id })
+    // Automatisch jaar: enkel herberekenen als de prioriteit wijzigt of er nog geen jaar is.
+    const auto = !g.geplandJaarManueel && a.geplandJaar !== null && !a.geplandJaarManueel && a.prioriteit === g.prioriteit
+      ? { ...g, geplandJaar: a.geplandJaar } : await metGeplandJaar(tx, ctx, g);
+    await tx.update(actie).set({ ...auto, gewijzigdOp: new Date(), gewijzigdDoor: ctx.gebruiker.id })
       .where(and(eq(actie.id, a.id), eq(actie.bedrijfId, ctx.bedrijf.id)));
   }).catch(vertaalActiefout);
 }
@@ -396,10 +475,10 @@ export async function wijzigActie(ctx: BedrijfsContext, id: string, invoer: Acti
  * Enkel planningsvelden wijzigen vanuit een plan (GPP/JAP): verantwoordelijke,
  * deadline en voortgang. Dezelfde actie, dus overal tegelijk zichtbaar.
  */
-export async function werkPlanningBij(ctx: BedrijfsContext, id: string, invoer: { verantwoordelijkeId: string; deadline: string; voortgang: string }) {
+export async function werkPlanningBij(ctx: BedrijfsContext, id: string,
+  invoer: { verantwoordelijkeId?: string; verantwoordelijke?: string; deadline: string; voortgang: string }) {
   vereisRecht(ctx, "acties.beheren");
-  const v = (invoer.verantwoordelijkeId ?? "").trim();
-  if (v && !UUID.test(v)) throw new KisFout("Ongeldige verantwoordelijke.");
+  const verantw: Verantwoordelijke = leesVerantwoordelijke(invoer.verantwoordelijke ?? invoer.verantwoordelijkeId);
   const deadline = leesDatum(invoer.deadline, "Deadline");
   const voortgang = controleerVoortgang(invoer.voortgang);
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
@@ -407,7 +486,7 @@ export async function werkPlanningBij(ctx: BedrijfsContext, id: string, invoer: 
     if (!a) throw new KisFout("Onbekende actie.");
     if (a.status === "uitgevoerd" && voortgang < 100) throw new KisFout(`${actieNummer(a)} is uitgevoerd. Heropen de actie om de voortgang te verlagen.`);
     await tx.update(actie).set({
-      verantwoordelijkeId: v || null, deadline, voortgang,
+      ...verantw, deadline, voortgang,
       status: a.status === "open" && voortgang > 0 ? "in_uitvoering" : a.status,
       gewijzigdOp: new Date(), gewijzigdDoor: ctx.gebruiker.id,
     }).where(and(eq(actie.id, a.id), eq(actie.bedrijfId, ctx.bedrijf.id)));
@@ -578,7 +657,7 @@ export async function maakActieUitLogboek(ctx: BedrijfsContext, logboekitemId: s
     const item = await logboekitemVoorActie(tx, ctx, logboekitemId);
     await zetToelichting(tx, `Aangemaakt vanuit ${logboekNummer(item)}`);
     const [r] = await tx.insert(actie).values({
-      bedrijfId: ctx.bedrijf.id, ...g, jaar: 0, volgnummer: 0, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
+      bedrijfId: ctx.bedrijf.id, ...(await metGeplandJaar(tx, ctx, g, opties.planIds ?? [])), jaar: 0, volgnummer: 0, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
     }).returning({ id: actie.id, jaar: actie.jaar, volgnummer: actie.volgnummer });
     await zetToelichting(tx, "");
     await koppelEnVermeld(tx, ctx, item, r.id, opties.bijlagenMee ?? true);
@@ -653,7 +732,7 @@ export async function maakVervolgactie(ctx: BedrijfsContext, id: string, invoer:
     if (!a) throw new KisFout("Onbekende actie.");
     await zetToelichting(tx, `Vervolg op ${actieNummer(a)}`);
     const [r] = await tx.insert(actie).values({
-      bedrijfId: ctx.bedrijf.id, ...g, jaar: 0, volgnummer: 0, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
+      bedrijfId: ctx.bedrijf.id, ...(await metGeplandJaar(tx, ctx, g, opties.planIds ?? [])), jaar: 0, volgnummer: 0, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
     }).returning({ id: actie.id, jaar: actie.jaar, volgnummer: actie.volgnummer });
     await zetToelichting(tx, "");
     await tx.insert(koppeling).values({
@@ -666,4 +745,63 @@ export async function maakVervolgactie(ctx: BedrijfsContext, id: string, invoer:
     await voegToeAanPlannen(tx, ctx, r.id, opties.planIds ?? []);
     return { id: r.id, nummer: actieNummer(r) };
   }).catch(vertaalActiefout);
+}
+
+/* ------------------------------------------------------------------ */
+/* Intern beschikbaar document (BESLIST Rob, 16/12/2026)               */
+/* ------------------------------------------------------------------ */
+
+export const KOPPEL_DOCUMENT = "document";
+
+/**
+ * Documenten uit de bibliotheek die bij een actie horen (koppeling actie →
+ * document). Titel en link enkel voor wie het document mag zien; anders
+ * enkel dat er een document gekoppeld is.
+ */
+export async function documentenVanActie(ctx: BedrijfsContext, actieId: string) {
+  vereisRecht(ctx, "taken.eigen");
+  if (!UUID.test(actieId)) return [];
+  const rijen = await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
+    if (!(await leesActie(tx, ctx, actieId))) return [];
+    return tx.select({ koppelingId: koppeling.id, documentId: koppeling.doelId, gekoppeldOp: koppeling.gekoppeldOp }).from(koppeling)
+      .where(and(eq(koppeling.bedrijfId, ctx.bedrijf.id), isNull(koppeling.ontkoppeldOp), eq(koppeling.bronType, KOPPEL_ACTIE),
+        eq(koppeling.bronId, actieId), eq(koppeling.doelType, KOPPEL_DOCUMENT)))
+      .orderBy(asc(koppeling.gekoppeldOp));
+  });
+  if (!rijen.length) return [];
+  const zichtbaar = heeftRecht(ctx, "bibliotheek.lezen")
+    ? new Map((await lijstDocumenten(ctx, { weergave: "alles", limiet: 500 })).map((d) => [d.id, d]))
+    : new Map<string, Awaited<ReturnType<typeof lijstDocumenten>>[number]>();
+  return rijen.map((r) => {
+    const d = zichtbaar.get(r.documentId);
+    return { koppelingId: r.koppelingId, documentId: r.documentId, zichtbaar: !!d, nummer: d?.nummer ?? null, titel: d?.titel ?? null,
+      geldendeVersie: d ? !!d.geldendeVersie : false };
+  });
+}
+
+/** Een document uit de bibliotheek aan een actie koppelen (acties beheren en het document mogen zien). */
+export async function koppelDocumentAanActie(ctx: BedrijfsContext, actieId: string, documentId: string) {
+  vereisRecht(ctx, "acties.beheren");
+  vereisRecht(ctx, "bibliotheek.lezen");
+  if (!UUID.test(documentId)) throw new KisFout("Kies een document.");
+  const docs = await lijstDocumenten(ctx, { weergave: "alles", limiet: 500 });
+  if (!docs.some((d) => d.id === documentId)) throw new KisFout("Onbekend document.");
+  await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
+    const a = await leesActie(tx, ctx, actieId, { vergrendel: true });
+    if (!a) throw new KisFout("Onbekende actie.");
+    await tx.insert(koppeling).values({ bedrijfId: ctx.bedrijf.id, bronType: KOPPEL_ACTIE, bronId: a.id, doelType: KOPPEL_DOCUMENT,
+      doelId: documentId, gekoppeldDoor: ctx.gebruiker.id }).onConflictDoNothing();
+  }).catch(vertaalActiefout);
+}
+
+export async function ontkoppelDocumentVanActie(ctx: BedrijfsContext, koppelingId: string) {
+  vereisRecht(ctx, "acties.beheren");
+  if (!UUID.test(koppelingId)) throw new KisFout("Onbekende koppeling.");
+  await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
+    const r = await tx.update(koppeling).set({ ontkoppeldOp: new Date(), ontkoppeldDoor: ctx.gebruiker.id })
+      .where(and(eq(koppeling.id, koppelingId), eq(koppeling.bedrijfId, ctx.bedrijf.id), eq(koppeling.bronType, KOPPEL_ACTIE),
+        eq(koppeling.doelType, KOPPEL_DOCUMENT), isNull(koppeling.ontkoppeldOp)))
+      .returning({ id: koppeling.id });
+    if (r.length === 0) throw new KisFout("Onbekende koppeling.");
+  });
 }

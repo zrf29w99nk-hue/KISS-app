@@ -25,6 +25,7 @@ import {
   controleerDatum, EENHEID_SOORTEN, isActieveToewijzing, normaliseerNace, normaliseerOndernemingsnummer,
   optioneleEmail, optioneleTekst, optioneleWebsite, PERSOON_ROLLEN, vandaag, verplichteTekst, vindPersoonRol,
   isToekenbareRol, type EenheidSoort,
+  controleerKenmerken,
 } from "./profiel-regels";
 import { heeftRecht } from "./rechten";
 
@@ -98,6 +99,17 @@ export function controleerIdentiteit(i: IdentiteitInvoer) {
 export async function wijzigIdentiteit(ctx: BedrijfsContext, invoer: IdentiteitInvoer) {
   vereisWijzigen(ctx);
   const g = controleerIdentiteit(invoer);
+  await binnen(ctx, (tx) =>
+    tx.update(bedrijf).set({ ...g, gewijzigdOp: new Date(), gewijzigdDoor: ctx.gebruiker.id }).where(eq(bedrijf.id, ctx.bedrijf.id)));
+}
+
+/**
+ * Kenmerken voor de beschrijving van de organisatie in GPP/JAP (BESLIST Rob,
+ * 16/12/2026): aantal werknemers, categorie en opleidingsniveau IPA.
+ */
+export async function wijzigKenmerken(ctx: BedrijfsContext, invoer: Parameters<typeof controleerKenmerken>[0]) {
+  vereisWijzigen(ctx);
+  const g = controleerKenmerken(invoer);
   await binnen(ctx, (tx) =>
     tx.update(bedrijf).set({ ...g, gewijzigdOp: new Date(), gewijzigdDoor: ctx.gebruiker.id }).where(eq(bedrijf.id, ctx.bedrijf.id)));
 }

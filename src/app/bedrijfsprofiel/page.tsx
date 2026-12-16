@@ -2,8 +2,8 @@ import Link from "next/link";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { eenheidBoom, eenheidPad, leesProfiel, magProfielWijzigen } from "@/kern/bedrijfsprofiel";
-import { EENHEID_NAMEN, PERSOON_ROLLEN, ROL_GROEPEN, rolNaam, toonOndernemingsnummer, VENNOOTSCHAPSVORMEN, type EenheidSoort } from "@/kern/profiel-regels";
-import { beeindigNaceActie, bewaarIdentiteit, hoofdactiviteitActie, voegNaceToeActie } from "@/app/acties";
+import { CATEGORIEEN_ONDERNEMING, categorieNaam, IPA_OPLEIDINGSNIVEAUS, opleidingsniveauNaam, EENHEID_NAMEN, PERSOON_ROLLEN, ROL_GROEPEN, rolNaam, toonOndernemingsnummer, VENNOOTSCHAPSVORMEN, type EenheidSoort } from "@/kern/profiel-regels";
+import { beeindigNaceActie, bewaarIdentiteit, bewaarKenmerken, hoofdactiviteitActie, voegNaceToeActie } from "@/app/acties";
 import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { adres, ProfielTabs } from "@/components/Profiel";
@@ -113,6 +113,34 @@ export default async function Bedrijfsprofiel() {
             <label>Algemeen e-mailadres<input name="email" type="email" defaultValue={b.email ?? ""} maxLength={254} /></label>
             <label>Website<input name="website" defaultValue={b.website ?? ""} maxLength={300} placeholder="www.voorbeeld.be" /></label>
             <label>Activiteiten (korte omschrijving)<textarea name="activiteiten" rows={4} defaultValue={b.activiteiten ?? ""} maxLength={4000} /></label>
+          </ActieFormulier>
+        </details>
+      )}
+
+      <h2>Kenmerken voor GPP en JAP</h2>
+      <dl className="kenmerken">
+        <dt>Aantal werknemers</dt><dd>{b.aantalWerknemers ?? leeg}</dd>
+        <dt>Categorie onderneming</dt><dd>{categorieNaam(b.categorieOnderneming) ?? leeg}</dd>
+        <dt>Opleidingsniveau interne preventieadviseur</dt><dd>{opleidingsniveauNaam(b.ipaOpleidingsniveau) ?? leeg}</dd>
+      </dl>
+      {beheer && (
+        <details>
+          <summary>Kenmerken wijzigen</summary>
+          <ActieFormulier actie={bewaarKenmerken} knop="Bewaren">
+            <input type="hidden" name="bedrijfId" value={id} />
+            <label>Aantal werknemers<input name="aantalWerknemers" type="number" min={0} defaultValue={b.aantalWerknemers ?? ""} /></label>
+            <label>Categorie onderneming (Codex boek II, te valideren: KIS berekent de categorie niet)
+              <select name="categorieOnderneming" defaultValue={b.categorieOnderneming ?? ""}>
+                <option value="">Niet ingevuld</option>
+                {CATEGORIEEN_ONDERNEMING.map((c) => <option key={c.code} value={c.code}>{c.naam}</option>)}
+              </select>
+            </label>
+            <label>Opleidingsniveau interne preventieadviseur (te valideren)
+              <select name="ipaOpleidingsniveau" defaultValue={b.ipaOpleidingsniveau ?? ""}>
+                <option value="">Niet ingevuld</option>
+                {IPA_OPLEIDINGSNIVEAUS.map((c) => <option key={c.code} value={c.code}>{c.naam}</option>)}
+              </select>
+            </label>
           </ActieFormulier>
         </details>
       )}

@@ -15,7 +15,7 @@ import { and, asc, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { metBedrijf, type Tx } from "@/db";
 import { plan, planopname, planVaststelling, user } from "@/db/schema";
 import { KisFout, vereisRecht, type BedrijfsContext } from "./toegang";
-import { lijstActies, vertaalActiefout } from "./acties";
+import { lijstActies, vertaalActiefout, zetGeplandJaarVoorJap } from "./acties";
 import {
   controleerPlan, leesDatum, MAX_VERMELDING, planNaam, planStatus, planVerschil, UUID,
   type Momentopname, type PlanInvoer, type PlanSoort,
@@ -88,7 +88,7 @@ export async function haalPlan(ctx: BedrijfsContext, id: string) {
   });
   if (!p) return null;
   const acties = await lijstActies(ctx, { planId: p.id, status: "alle", limiet: 1000 });
-  const overname = p.vorig && !p.opvolger ? await overnameKandidaten(ctx, p.vorig.id, acties.map((a) => a.id)) : [];
+  const overname = !p.opvolger ? await overnameKandidaten(ctx, p, acties.map((a) => a.id)) : [];
   return { ...p, acties, overname };
 }
 
@@ -109,10 +109,27 @@ async function vorigPlan(tx: Tx, ctx: BedrijfsContext, p: { soort: string; begin
     .orderBy(desc(plan.beginjaar)).limit(1))[0];
 }
 
-/** Lopende acties (open of in uitvoering) uit het vorige plan die nog niet in dit plan staan. */
-async function overnameKandidaten(ctx: BedrijfsContext, vorigId: string, alInPlan: string[]) {
+/**
+ * Voorstel voor dit plan: lopende acties (open of in uitvoering) die er nog
+ * niet in staan, en die
+ * - in het vorige plan stonden (GPP: het vervangen GPP; JAP: het vorige JAP), of
+ * - een gepland jaar hebben tot en met het jaar van dit JAP, of binnen/vóór
+ *   de periode van dit GPP (achterstallige jaren schuiven door).
+ */
+async function overnameKandidaten(ctx: BedrijfsContext, p: { soort: string; beginjaar: number; eindjaar: number; vorig: { id: string; naam: string } | null },
+  alInPlan: string[]) {
   const al = new Set(alInPlan);
-  return (await lijstActies(ctx, { planId: vorigId, status: "lopend", limiet: 1000 })).filter((a) => !al.has(a.id));
+  const uitVorig = p.vorig ? await lijstActies(ctx, { planId: p.vorig.id, status: "lopend", limiet: 1000 }) : [];
+  const vorigIds = new Set(uitVorig.map((a) => a.id));
+  const grens = p.soort === "jap" ? p.beginjaar : p.eindjaar;
+  const gepland = (await lijstActies(ctx, { status: "lopend", limiet: 1000 }))
+    .filter((a) => a.geplandJaar !== null && a.geplandJaar <= grens && !vorigIds.has(a.id));
+  return [...uitVorig, ...gepland].filter((a) => !al.has(a.id)).map((a) => ({
+    ...a,
+    reden: vorigIds.has(a.id)
+      ? `Uit ${p.vorig!.naam}, niet uitgevoerd`
+      : a.geplandJaar! < p.beginjaar ? `Gepland in ${a.geplandJaar}, nog niet afgewerkt` : `Gepland in ${a.geplandJaar}`,
+  })).sort((x, y) => (x.geplandJaar ?? 9999) - (y.geplandJaar ?? 9999) || x.nummer.localeCompare(y.nummer));
 }
 
 /**
@@ -151,13 +168,13 @@ export async function neemOverUitVorigPlan(ctx: BedrijfsContext, planId: string,
   if (!UUID.test(planId)) throw new KisFout("Onbekend plan.");
   const p = await haalPlan(ctx, planId);
   if (!p) throw new KisFout("Onbekend plan.");
-  if (!p.vorig) throw new KisFout("Er is geen vorig plan om uit over te nemen.");
   const kandidaten = new Set(p.overname.map((a) => a.id));
   const gekozen = [...new Set(actieIds)].filter((id) => kandidaten.has(id));
   if (gekozen.length === 0) throw new KisFout("Kies minstens één actie om over te nemen.");
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     for (const actieId of gekozen) {
       await tx.insert(planopname).values({ bedrijfId: ctx.bedrijf.id, planId: p.id, actieId, opgenomenDoor: ctx.gebruiker.id });
+      if (p.soort === "jap") await zetGeplandJaarVoorJap(tx, ctx, actieId, p.beginjaar);
     }
   }).catch(vertaalActiefout);
   return gekozen.length;
