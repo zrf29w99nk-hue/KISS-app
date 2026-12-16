@@ -2,6 +2,7 @@ import Link from "next/link";
 import { actiefBedrijf } from "@/kern/sessie";
 import { heeftRecht } from "@/kern/rechten";
 import { lijstLogboek } from "@/kern/logboek";
+import { aantalOpenTaken } from "@/kern/acties";
 import { categorieenVan } from "@/kern/logboek-categorieen";
 import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
 import { snelleInvoer } from "@/app/acties";
@@ -14,6 +15,7 @@ export default async function Beginscherm() {
   const [recent, categorieen] = magInvoeren
     ? await Promise.all([lijstLogboek(ctx, { enkelEigen: true, limiet: 5 }), categorieenVan(ctx)])
     : [[], []];
+  const taken = await aantalOpenTaken(ctx);
   return (
     <>
       <h1>Beginscherm</h1>
@@ -26,6 +28,14 @@ export default async function Beginscherm() {
             ? <SnelleInvoer actie={snelleInvoer} bedrijfId={ctx.bedrijf.id}
                 regels={{ maxGrootte: MAX_GROOTTE, extensies: TOEGELATEN_EXTENSIES }} categorieen={categorieen} />
             : <p>Je hebt geen recht om logboekitems in te voeren.</p>}
+        </section>
+        <section className="vak">
+          <h2>Mijn taken</h2>
+          {taken.open === 0
+            ? <p className="uitleg">Je hebt geen lopende taken.</p>
+            : <p>Je hebt <strong>{taken.open}</strong> lopende {taken.open === 1 ? "taak" : "taken"}
+                {taken.verstreken > 0 && <>, waarvan <strong>{taken.verstreken}</strong> met verstreken deadline</>}.</p>}
+          <p><Link href="/taken">Naar Mijn taken</Link></p>
         </section>
         <section className="vak"><h2>Preventieagenda</h2><p className="uitleg">In opbouw (stap 9).</p></section>
         <section className="vak"><h2>Dashboard</h2><p className="uitleg">In opbouw (stap 14).</p></section>

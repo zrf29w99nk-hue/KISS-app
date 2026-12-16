@@ -141,6 +141,41 @@
       "when": 1797282562856,
       "tag": "0019_profiel_deel2_regels",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797284938032,
+      "tag": "0020_acties_gpp_jap",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797284938627,
+      "tag": "0021_acties_gpp_jap_regels",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797285778826,
+      "tag": "0022_actie_evaluatie",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797322100140,
+      "tag": "0023_rollend_gpp",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797449106793,
+      "tag": "0024_actie_audit_aanvullingen",
+      "breakpoints": true
     }
   ]
 }

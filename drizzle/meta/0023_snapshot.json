@@ -1,0 +1,5246 @@
+{
+  "id": "99e58709-3744-4b24-beaa-a8c70960be22",
+  "prevId": "94ee8e47-ab65-427e-9cd5-fac367a3c425",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.auth_account": {
+      "name": "auth_account",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auth_account_user_idx": {
+          "name": "auth_account_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "auth_account_user_id_auth_user_id_fk": {
+          "name": "auth_account_user_id_auth_user_id_fk",
+          "tableFrom": "auth_account",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.actie": {
+      "name": "actie",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jaar": {
+          "name": "jaar",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "volgnummer": {
+          "name": "volgnummer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "titel": {
+          "name": "titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "omschrijving": {
+          "name": "omschrijving",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verantwoordelijke_id": {
+          "name": "verantwoordelijke_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "deadline": {
+          "name": "deadline",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eerste_deadline": {
+          "name": "eerste_deadline",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prioriteit": {
+          "name": "prioriteit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eenheid_id": {
+          "name": "eenheid_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "domein": {
+          "name": "domein",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "middelen": {
+          "name": "middelen",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "voortgang": {
+          "name": "voortgang",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "uitgevoerd_op": {
+          "name": "uitgevoerd_op",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geschrapt_reden": {
+          "name": "geschrapt_reden",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "evaluatie": {
+          "name": "evaluatie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vervolg_nodig": {
+          "name": "vervolg_nodig",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "geevalueerd_op": {
+          "name": "geevalueerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geevalueerd_door": {
+          "name": "geevalueerd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verwijderd_op": {
+          "name": "verwijderd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verwijderd_door": {
+          "name": "verwijderd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "actie_bedrijf_idx": {
+          "name": "actie_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "deadline",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "actie_verantwoordelijke_idx": {
+          "name": "actie_verantwoordelijke_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "verantwoordelijke_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "actie_bedrijf_id_bedrijf_id_fk": {
+          "name": "actie_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "actie",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_geevalueerd_door_auth_user_id_fk": {
+          "name": "actie_geevalueerd_door_auth_user_id_fk",
+          "tableFrom": "actie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "geevalueerd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_aangemaakt_door_auth_user_id_fk": {
+          "name": "actie_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "actie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_gewijzigd_door_auth_user_id_fk": {
+          "name": "actie_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "actie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_verwijderd_door_auth_user_id_fk": {
+          "name": "actie_verwijderd_door_auth_user_id_fk",
+          "tableFrom": "actie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "verwijderd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_verantwoordelijke_fk": {
+          "name": "actie_verantwoordelijke_fk",
+          "tableFrom": "actie",
+          "tableTo": "persoon",
+          "columnsFrom": [
+            "verantwoordelijke_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_eenheid_fk": {
+          "name": "actie_eenheid_fk",
+          "tableFrom": "actie",
+          "tableTo": "organisatie_eenheid",
+          "columnsFrom": [
+            "eenheid_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_domein_fk": {
+          "name": "actie_domein_fk",
+          "tableFrom": "actie",
+          "tableTo": "actie_domein",
+          "columnsFrom": [
+            "bedrijf_id",
+            "domein"
+          ],
+          "columnsTo": [
+            "bedrijf_id",
+            "code"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "actie_id_bedrijf": {
+          "name": "actie_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        },
+        "actie_nummer": {
+          "name": "actie_nummer",
+          "nullsNotDistinct": false,
+          "columns": [
+            "bedrijf_id",
+            "jaar",
+            "volgnummer"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.actie_bron": {
+      "name": "actie_bron",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actie_id": {
+          "name": "actie_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "koppeling_id": {
+          "name": "koppeling_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bron_type": {
+          "name": "bron_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bron_id": {
+          "name": "bron_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bron_nummer": {
+          "name": "bron_nummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bron_titel": {
+          "name": "bron_titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bron_tekst": {
+          "name": "bron_tekst",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bron_auteur": {
+          "name": "bron_auteur",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bron_geregistreerd_op": {
+          "name": "bron_geregistreerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vertrouwelijk": {
+          "name": "vertrouwelijk",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "vastgelegd_op": {
+          "name": "vastgelegd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "actie_bron_actie_idx": {
+          "name": "actie_bron_actie_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "actie_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "actie_bron_koppeling_id_koppeling_id_fk": {
+          "name": "actie_bron_koppeling_id_koppeling_id_fk",
+          "tableFrom": "actie_bron",
+          "tableTo": "koppeling",
+          "columnsFrom": [
+            "koppeling_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_bron_actie_fk": {
+          "name": "actie_bron_actie_fk",
+          "tableFrom": "actie_bron",
+          "tableTo": "actie",
+          "columnsFrom": [
+            "actie_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.actie_domein": {
+      "name": "actie_domein",
+      "schema": "",
+      "columns": {
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "volgorde": {
+          "name": "volgorde",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "standaard": {
+          "name": "standaard",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "actie_domein_bedrijf_id_bedrijf_id_fk": {
+          "name": "actie_domein_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "actie_domein",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_domein_aangemaakt_door_auth_user_id_fk": {
+          "name": "actie_domein_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "actie_domein",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "actie_domein_gewijzigd_door_auth_user_id_fk": {
+          "name": "actie_domein_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "actie_domein",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "actie_domein_bedrijf_id_code_pk": {
+          "name": "actie_domein_bedrijf_id_code_pk",
+          "columns": [
+            "bedrijf_id",
+            "code"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.actie_gebeurtenis": {
+      "name": "actie_gebeurtenis",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "actie_gebeurtenis_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actie_id": {
+          "name": "actie_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "soort": {
+          "name": "soort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tijdstip": {
+          "name": "tijdstip",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "door": {
+          "name": "door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "toelichting": {
+          "name": "toelichting",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gegevens": {
+          "name": "gegevens",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        }
+      },
+      "indexes": {
+        "actie_gebeurtenis_actie_idx": {
+          "name": "actie_gebeurtenis_actie_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "actie_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.activiteit_log": {
+      "name": "activiteit_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "activiteit_log_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "tijdstip": {
+          "name": "tijdstip",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gebruiker_id": {
+          "name": "gebruiker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "tabel": {
+          "name": "tabel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "object_id": {
+          "name": "object_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "handeling": {
+          "name": "handeling",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "wijzigingen": {
+          "name": "wijzigingen",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        }
+      },
+      "indexes": {
+        "activiteit_log_bedrijf_idx": {
+          "name": "activiteit_log_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bedrijf": {
+      "name": "bedrijf",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vennootschapsvorm": {
+          "name": "vennootschapsvorm",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ondernemingsnummer": {
+          "name": "ondernemingsnummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "activiteiten": {
+          "name": "activiteiten",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_straat": {
+          "name": "adres_straat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_postcode": {
+          "name": "adres_postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_gemeente": {
+          "name": "adres_gemeente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_land": {
+          "name": "adres_land",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefoon": {
+          "name": "telefoon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "huisstijl_kleur": {
+          "name": "huisstijl_kleur",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "logo_bestand_id": {
+          "name": "logo_bestand_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nood_verzamelplaats": {
+          "name": "nood_verzamelplaats",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nood_ehbo": {
+          "name": "nood_ehbo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nood_nummers": {
+          "name": "nood_nummers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bedrijf_aangemaakt_door_auth_user_id_fk": {
+          "name": "bedrijf_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "bedrijf",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bedrijf_gewijzigd_door_auth_user_id_fk": {
+          "name": "bedrijf_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "bedrijf",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bedrijf_module": {
+      "name": "bedrijf_module",
+      "schema": "",
+      "columns": {
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_slug": {
+          "name": "module_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "bedrijf_module_bedrijf_id_bedrijf_id_fk": {
+          "name": "bedrijf_module_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "bedrijf_module",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bedrijf_module_gewijzigd_door_auth_user_id_fk": {
+          "name": "bedrijf_module_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "bedrijf_module",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "bedrijf_module_bedrijf_id_module_slug_pk": {
+          "name": "bedrijf_module_bedrijf_id_module_slug_pk",
+          "columns": [
+            "bedrijf_id",
+            "module_slug"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bedrijf_nace": {
+      "name": "bedrijf_nace",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "omschrijving": {
+          "name": "omschrijving",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "hoofdactiviteit": {
+          "name": "hoofdactiviteit",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "toegevoegd_op": {
+          "name": "toegevoegd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "toegevoegd_door": {
+          "name": "toegevoegd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beeindigd_op": {
+          "name": "beeindigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "beeindigd_door": {
+          "name": "beeindigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "bedrijf_nace_een_actief": {
+          "name": "bedrijf_nace_een_actief",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "code",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"bedrijf_nace\".\"beeindigd_op\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bedrijf_nace_een_hoofd": {
+          "name": "bedrijf_nace_een_hoofd",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"bedrijf_nace\".\"beeindigd_op\" is null and \"bedrijf_nace\".\"hoofdactiviteit\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bedrijf_nace_bedrijf_id_bedrijf_id_fk": {
+          "name": "bedrijf_nace_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "bedrijf_nace",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bedrijf_nace_toegevoegd_door_auth_user_id_fk": {
+          "name": "bedrijf_nace_toegevoegd_door_auth_user_id_fk",
+          "tableFrom": "bedrijf_nace",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "toegevoegd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bedrijf_nace_beeindigd_door_auth_user_id_fk": {
+          "name": "bedrijf_nace_beeindigd_door_auth_user_id_fk",
+          "tableFrom": "bedrijf_nace",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "beeindigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bestand": {
+      "name": "bestand",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opslag_sleutel": {
+          "name": "opslag_sleutel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime_type": {
+          "name": "mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "grootte": {
+          "name": "grootte",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sha256": {
+          "name": "sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opgeladen_op": {
+          "name": "opgeladen_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "opgeladen_door": {
+          "name": "opgeladen_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verwijderd_op": {
+          "name": "verwijderd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verwijderd_door": {
+          "name": "verwijderd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fysiek_verwijderd_op": {
+          "name": "fysiek_verwijderd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "bestand_bedrijf_idx": {
+          "name": "bestand_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "opgeladen_op",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bestand_bedrijf_id_bedrijf_id_fk": {
+          "name": "bestand_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "bestand",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bestand_opgeladen_door_auth_user_id_fk": {
+          "name": "bestand_opgeladen_door_auth_user_id_fk",
+          "tableFrom": "bestand",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "opgeladen_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bestand_verwijderd_door_auth_user_id_fk": {
+          "name": "bestand_verwijderd_door_auth_user_id_fk",
+          "tableFrom": "bestand",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "verwijderd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "bestand_opslag_sleutel_unique": {
+          "name": "bestand_opslag_sleutel_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "opslag_sleutel"
+          ]
+        },
+        "bestand_id_bedrijf": {
+          "name": "bestand_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.bestand_gebruik": {
+      "name": "bestand_gebruik",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bestand_id": {
+          "name": "bestand_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eigenaar_type": {
+          "name": "eigenaar_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eigenaar_id": {
+          "name": "eigenaar_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "te_bewaren": {
+          "name": "te_bewaren",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "sinds": {
+          "name": "sinds",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "toegevoegd_door": {
+          "name": "toegevoegd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beeindigd_op": {
+          "name": "beeindigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "beeindigd_door": {
+          "name": "beeindigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "bestand_gebruik_een_actief": {
+          "name": "bestand_gebruik_een_actief",
+          "columns": [
+            {
+              "expression": "bestand_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "eigenaar_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "eigenaar_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"bestand_gebruik\".\"beeindigd_op\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "bestand_gebruik_eigenaar_idx": {
+          "name": "bestand_gebruik_eigenaar_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "eigenaar_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "eigenaar_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bestand_gebruik_toegevoegd_door_auth_user_id_fk": {
+          "name": "bestand_gebruik_toegevoegd_door_auth_user_id_fk",
+          "tableFrom": "bestand_gebruik",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "toegevoegd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bestand_gebruik_beeindigd_door_auth_user_id_fk": {
+          "name": "bestand_gebruik_beeindigd_door_auth_user_id_fk",
+          "tableFrom": "bestand_gebruik",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "beeindigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "bestand_gebruik_bestand_fk": {
+          "name": "bestand_gebruik_bestand_fk",
+          "tableFrom": "bestand_gebruik",
+          "tableTo": "bestand",
+          "columnsFrom": [
+            "bestand_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.document": {
+      "name": "document",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jaar": {
+          "name": "jaar",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "volgnummer": {
+          "name": "volgnummer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "titel": {
+          "name": "titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "omschrijving": {
+          "name": "omschrijving",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "soort": {
+          "name": "soort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'andere'"
+        },
+        "hoofdstuk": {
+          "name": "hoofdstuk",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'bibliotheek'"
+        },
+        "vertrouwelijk": {
+          "name": "vertrouwelijk",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "herzien_tegen": {
+          "name": "herzien_tegen",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vervallen_op": {
+          "name": "vervallen_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vervallen_door": {
+          "name": "vervallen_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vervallen_reden": {
+          "name": "vervallen_reden",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "document_bedrijf_idx": {
+          "name": "document_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "soort",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_bedrijf_id_bedrijf_id_fk": {
+          "name": "document_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "document",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_aangemaakt_door_auth_user_id_fk": {
+          "name": "document_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "document",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_gewijzigd_door_auth_user_id_fk": {
+          "name": "document_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "document",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_vervallen_door_auth_user_id_fk": {
+          "name": "document_vervallen_door_auth_user_id_fk",
+          "tableFrom": "document",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "vervallen_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_id_bedrijf": {
+          "name": "document_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        },
+        "document_nummer": {
+          "name": "document_nummer",
+          "nullsNotDistinct": false,
+          "columns": [
+            "bedrijf_id",
+            "jaar",
+            "volgnummer"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.document_soort": {
+      "name": "document_soort",
+      "schema": "",
+      "columns": {
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "volgorde": {
+          "name": "volgorde",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "standaard": {
+          "name": "standaard",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "document_soort_bedrijf_id_bedrijf_id_fk": {
+          "name": "document_soort_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "document_soort",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_soort_aangemaakt_door_auth_user_id_fk": {
+          "name": "document_soort_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "document_soort",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_soort_gewijzigd_door_auth_user_id_fk": {
+          "name": "document_soort_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "document_soort",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "document_soort_bedrijf_id_code_pk": {
+          "name": "document_soort_bedrijf_id_code_pk",
+          "columns": [
+            "bedrijf_id",
+            "code"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.document_versie": {
+      "name": "document_versie",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "document_id": {
+          "name": "document_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "versienummer": {
+          "name": "versienummer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bestand_id": {
+          "name": "bestand_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'concept'"
+        },
+        "wijziging": {
+          "name": "wijziging",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "versielabel": {
+          "name": "versielabel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "titel_vastgesteld": {
+          "name": "titel_vastgesteld",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ondertekend_door_id": {
+          "name": "ondertekend_door_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ondertekend_op": {
+          "name": "ondertekend_op",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "definitief_op": {
+          "name": "definitief_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "definitief_door": {
+          "name": "definitief_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geschrapt_op": {
+          "name": "geschrapt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "geschrapt_door": {
+          "name": "geschrapt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "document_versie_een_concept": {
+          "name": "document_versie_een_concept",
+          "columns": [
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"document_versie\".\"status\" = 'concept'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "document_versie_document_idx": {
+          "name": "document_versie_document_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "document_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "document_versie_aangemaakt_door_auth_user_id_fk": {
+          "name": "document_versie_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "document_versie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_versie_definitief_door_auth_user_id_fk": {
+          "name": "document_versie_definitief_door_auth_user_id_fk",
+          "tableFrom": "document_versie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "definitief_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_versie_geschrapt_door_auth_user_id_fk": {
+          "name": "document_versie_geschrapt_door_auth_user_id_fk",
+          "tableFrom": "document_versie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "geschrapt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_versie_document_fk": {
+          "name": "document_versie_document_fk",
+          "tableFrom": "document_versie",
+          "tableTo": "document",
+          "columnsFrom": [
+            "document_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_versie_bestand_fk": {
+          "name": "document_versie_bestand_fk",
+          "tableFrom": "document_versie",
+          "tableTo": "bestand",
+          "columnsFrom": [
+            "bestand_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "document_versie_ondertekend_fk": {
+          "name": "document_versie_ondertekend_fk",
+          "tableFrom": "document_versie",
+          "tableTo": "persoon",
+          "columnsFrom": [
+            "ondertekend_door_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "document_versie_nummer": {
+          "name": "document_versie_nummer",
+          "nullsNotDistinct": false,
+          "columns": [
+            "document_id",
+            "versienummer"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.externe_contact": {
+      "name": "externe_contact",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "organisatie_id": {
+          "name": "organisatie_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol": {
+          "name": "rol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "omschrijving": {
+          "name": "omschrijving",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefoon": {
+          "name": "telefoon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "van": {
+          "name": "van",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tot": {
+          "name": "tot",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "externe_contact_organisatie_idx": {
+          "name": "externe_contact_organisatie_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "organisatie_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "externe_contact_bedrijf_id_bedrijf_id_fk": {
+          "name": "externe_contact_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "externe_contact",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "externe_contact_aangemaakt_door_auth_user_id_fk": {
+          "name": "externe_contact_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "externe_contact",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "externe_contact_gewijzigd_door_auth_user_id_fk": {
+          "name": "externe_contact_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "externe_contact",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "externe_contact_organisatie_fk": {
+          "name": "externe_contact_organisatie_fk",
+          "tableFrom": "externe_contact",
+          "tableTo": "externe_organisatie",
+          "columnsFrom": [
+            "organisatie_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.externe_organisatie": {
+      "name": "externe_organisatie",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "soort": {
+          "name": "soort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ondernemingsnummer": {
+          "name": "ondernemingsnummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_straat": {
+          "name": "adres_straat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_postcode": {
+          "name": "adres_postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_gemeente": {
+          "name": "adres_gemeente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefoon": {
+          "name": "telefoon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "website": {
+          "name": "website",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "klantnummer": {
+          "name": "klantnummer",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opmerking": {
+          "name": "opmerking",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "van": {
+          "name": "van",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tot": {
+          "name": "tot",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "externe_organisatie_bedrijf_idx": {
+          "name": "externe_organisatie_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "soort",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "externe_organisatie_bedrijf_id_bedrijf_id_fk": {
+          "name": "externe_organisatie_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "externe_organisatie",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "externe_organisatie_aangemaakt_door_auth_user_id_fk": {
+          "name": "externe_organisatie_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "externe_organisatie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "externe_organisatie_gewijzigd_door_auth_user_id_fk": {
+          "name": "externe_organisatie_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "externe_organisatie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "externe_organisatie_id_bedrijf": {
+          "name": "externe_organisatie_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.koppeling": {
+      "name": "koppeling",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bron_type": {
+          "name": "bron_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bron_id": {
+          "name": "bron_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doel_type": {
+          "name": "doel_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doel_id": {
+          "name": "doel_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gekoppeld_op": {
+          "name": "gekoppeld_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gekoppeld_door": {
+          "name": "gekoppeld_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ontkoppeld_op": {
+          "name": "ontkoppeld_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ontkoppeld_door": {
+          "name": "ontkoppeld_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "koppeling_een_actief": {
+          "name": "koppeling_een_actief",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bron_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bron_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doel_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"koppeling\".\"ontkoppeld_op\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "koppeling_bron_idx": {
+          "name": "koppeling_bron_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bron_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "bron_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "koppeling_doel_idx": {
+          "name": "koppeling_doel_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doel_type",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "doel_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "koppeling_bedrijf_id_bedrijf_id_fk": {
+          "name": "koppeling_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "koppeling",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "koppeling_gekoppeld_door_auth_user_id_fk": {
+          "name": "koppeling_gekoppeld_door_auth_user_id_fk",
+          "tableFrom": "koppeling",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gekoppeld_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "koppeling_ontkoppeld_door_auth_user_id_fk": {
+          "name": "koppeling_ontkoppeld_door_auth_user_id_fk",
+          "tableFrom": "koppeling",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "ontkoppeld_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.logboek_categorie": {
+      "name": "logboek_categorie",
+      "schema": "",
+      "columns": {
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "volgorde": {
+          "name": "volgorde",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actief": {
+          "name": "actief",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "standaard": {
+          "name": "standaard",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "logboek_categorie_bedrijf_id_bedrijf_id_fk": {
+          "name": "logboek_categorie_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "logboek_categorie",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "logboek_categorie_aangemaakt_door_auth_user_id_fk": {
+          "name": "logboek_categorie_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "logboek_categorie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "logboek_categorie_gewijzigd_door_auth_user_id_fk": {
+          "name": "logboek_categorie_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "logboek_categorie",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "logboek_categorie_bedrijf_id_code_pk": {
+          "name": "logboek_categorie_bedrijf_id_code_pk",
+          "columns": [
+            "bedrijf_id",
+            "code"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.logboek_gebeurtenis": {
+      "name": "logboek_gebeurtenis",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "logboek_gebeurtenis_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "logboekitem_id": {
+          "name": "logboekitem_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "soort": {
+          "name": "soort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tijdstip": {
+          "name": "tijdstip",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "door": {
+          "name": "door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_voor": {
+          "name": "status_voor",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status_na": {
+          "name": "status_na",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "toelichting": {
+          "name": "toelichting",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gegevens": {
+          "name": "gegevens",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        }
+      },
+      "indexes": {
+        "logboek_gebeurtenis_item_idx": {
+          "name": "logboek_gebeurtenis_item_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "logboekitem_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "logboek_gebeurtenis_tijd_idx": {
+          "name": "logboek_gebeurtenis_tijd_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tijdstip",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.logboek_instelling": {
+      "name": "logboek_instelling",
+      "schema": "",
+      "columns": {
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "archief_na_dagen": {
+          "name": "archief_na_dagen",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 365
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "logboek_instelling_bedrijf_id_bedrijf_id_fk": {
+          "name": "logboek_instelling_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "logboek_instelling",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "logboek_instelling_gewijzigd_door_auth_user_id_fk": {
+          "name": "logboek_instelling_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "logboek_instelling",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.logboekitem": {
+      "name": "logboekitem",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jaar": {
+          "name": "jaar",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "volgnummer": {
+          "name": "volgnummer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "titel": {
+          "name": "titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tekst": {
+          "name": "tekst",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vertrouwelijk": {
+          "name": "vertrouwelijk",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "categorie": {
+          "name": "categorie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "bronkanaal": {
+          "name": "bronkanaal",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'web'"
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'nieuw'"
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "laatste_activiteit_op": {
+          "name": "laatste_activiteit_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gearchiveerd_op": {
+          "name": "gearchiveerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gearchiveerd_door": {
+          "name": "gearchiveerd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "archief_automatisch": {
+          "name": "archief_automatisch",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "verwijderd_op": {
+          "name": "verwijderd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verwijderd_door": {
+          "name": "verwijderd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verwijder_reden": {
+          "name": "verwijder_reden",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "logboekitem_bedrijf_idx": {
+          "name": "logboekitem_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "aangemaakt_op",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "logboekitem_auteur_idx": {
+          "name": "logboekitem_auteur_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "aangemaakt_door",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "logboekitem_inactief_idx": {
+          "name": "logboekitem_inactief_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "laatste_activiteit_op",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"logboekitem\".\"gearchiveerd_op\" is null and \"logboekitem\".\"verwijderd_op\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "logboekitem_bedrijf_id_bedrijf_id_fk": {
+          "name": "logboekitem_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "logboekitem",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "logboekitem_aangemaakt_door_auth_user_id_fk": {
+          "name": "logboekitem_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "logboekitem",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "logboekitem_gewijzigd_door_auth_user_id_fk": {
+          "name": "logboekitem_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "logboekitem",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "logboekitem_gearchiveerd_door_auth_user_id_fk": {
+          "name": "logboekitem_gearchiveerd_door_auth_user_id_fk",
+          "tableFrom": "logboekitem",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gearchiveerd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "logboekitem_verwijderd_door_auth_user_id_fk": {
+          "name": "logboekitem_verwijderd_door_auth_user_id_fk",
+          "tableFrom": "logboekitem",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "verwijderd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "logboekitem_id_bedrijf": {
+          "name": "logboekitem_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        },
+        "logboekitem_nummer": {
+          "name": "logboekitem_nummer",
+          "nullsNotDistinct": false,
+          "columns": [
+            "bedrijf_id",
+            "jaar",
+            "volgnummer"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.nummer_teller": {
+      "name": "nummer_teller",
+      "schema": "",
+      "columns": {
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "soort": {
+          "name": "soort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "jaar": {
+          "name": "jaar",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "laatste": {
+          "name": "laatste",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "nummer_teller_bedrijf_id_bedrijf_id_fk": {
+          "name": "nummer_teller_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "nummer_teller",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "nummer_teller_bedrijf_id_soort_jaar_pk": {
+          "name": "nummer_teller_bedrijf_id_soort_jaar_pk",
+          "columns": [
+            "bedrijf_id",
+            "soort",
+            "jaar"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.organisatie_eenheid": {
+      "name": "organisatie_eenheid",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "soort": {
+          "name": "soort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "naam": {
+          "name": "naam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bovenliggende_id": {
+          "name": "bovenliggende_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_straat": {
+          "name": "adres_straat",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_postcode": {
+          "name": "adres_postcode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "adres_gemeente": {
+          "name": "adres_gemeente",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opmerking": {
+          "name": "opmerking",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nood_verzamelplaats": {
+          "name": "nood_verzamelplaats",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nood_ehbo": {
+          "name": "nood_ehbo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nood_nummers": {
+          "name": "nood_nummers",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opgeheven_op": {
+          "name": "opgeheven_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opgeheven_door": {
+          "name": "opgeheven_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "organisatie_eenheid_bedrijf_idx": {
+          "name": "organisatie_eenheid_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "soort",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "organisatie_eenheid_bedrijf_id_bedrijf_id_fk": {
+          "name": "organisatie_eenheid_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "organisatie_eenheid",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "organisatie_eenheid_aangemaakt_door_auth_user_id_fk": {
+          "name": "organisatie_eenheid_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "organisatie_eenheid",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "organisatie_eenheid_gewijzigd_door_auth_user_id_fk": {
+          "name": "organisatie_eenheid_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "organisatie_eenheid",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "organisatie_eenheid_opgeheven_door_auth_user_id_fk": {
+          "name": "organisatie_eenheid_opgeheven_door_auth_user_id_fk",
+          "tableFrom": "organisatie_eenheid",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "opgeheven_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "organisatie_eenheid_bovenliggende_fk": {
+          "name": "organisatie_eenheid_bovenliggende_fk",
+          "tableFrom": "organisatie_eenheid",
+          "tableTo": "organisatie_eenheid",
+          "columnsFrom": [
+            "bovenliggende_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "organisatie_eenheid_id_bedrijf": {
+          "name": "organisatie_eenheid_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.persoon": {
+      "name": "persoon",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "voornaam": {
+          "name": "voornaam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "achternaam": {
+          "name": "achternaam",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "functie": {
+          "name": "functie",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "telefoon": {
+          "name": "telefoon",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gebruiker_id": {
+          "name": "gebruiker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inactief_op": {
+          "name": "inactief_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "inactief_door": {
+          "name": "inactief_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rapporteert_aan_id": {
+          "name": "rapporteert_aan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "persoon_een_account": {
+          "name": "persoon_een_account",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gebruiker_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"persoon\".\"gebruiker_id\" is not null and \"persoon\".\"inactief_op\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "persoon_bedrijf_idx": {
+          "name": "persoon_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "achternaam",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "persoon_bedrijf_id_bedrijf_id_fk": {
+          "name": "persoon_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "persoon",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "persoon_gebruiker_id_auth_user_id_fk": {
+          "name": "persoon_gebruiker_id_auth_user_id_fk",
+          "tableFrom": "persoon",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gebruiker_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "persoon_aangemaakt_door_auth_user_id_fk": {
+          "name": "persoon_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "persoon",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "persoon_gewijzigd_door_auth_user_id_fk": {
+          "name": "persoon_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "persoon",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "persoon_inactief_door_auth_user_id_fk": {
+          "name": "persoon_inactief_door_auth_user_id_fk",
+          "tableFrom": "persoon",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "inactief_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "persoon_rapporteert_aan_fk": {
+          "name": "persoon_rapporteert_aan_fk",
+          "tableFrom": "persoon",
+          "tableTo": "persoon",
+          "columnsFrom": [
+            "rapporteert_aan_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "persoon_id_bedrijf": {
+          "name": "persoon_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.plan": {
+      "name": "plan",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "soort": {
+          "name": "soort",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "beginjaar": {
+          "name": "beginjaar",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eindjaar": {
+          "name": "eindjaar",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "titel": {
+          "name": "titel",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "inleiding": {
+          "name": "inleiding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "gpp_id": {
+          "name": "gpp_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "vorig_gpp_id": {
+          "name": "vorig_gpp_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "plan_een_opvolger": {
+          "name": "plan_een_opvolger",
+          "columns": [
+            {
+              "expression": "vorig_gpp_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"plan\".\"vorig_gpp_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "plan_een_jap_per_jaar": {
+          "name": "plan_een_jap_per_jaar",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "beginjaar",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"plan\".\"soort\" = 'jap'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "plan_bedrijf_idx": {
+          "name": "plan_bedrijf_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "soort",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "beginjaar",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "plan_bedrijf_id_bedrijf_id_fk": {
+          "name": "plan_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "plan",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "plan_aangemaakt_door_auth_user_id_fk": {
+          "name": "plan_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "plan",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "plan_gewijzigd_door_auth_user_id_fk": {
+          "name": "plan_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "plan",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "plan_gpp_fk": {
+          "name": "plan_gpp_fk",
+          "tableFrom": "plan",
+          "tableTo": "plan",
+          "columnsFrom": [
+            "gpp_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "plan_vorig_gpp_fk": {
+          "name": "plan_vorig_gpp_fk",
+          "tableFrom": "plan",
+          "tableTo": "plan",
+          "columnsFrom": [
+            "vorig_gpp_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "plan_id_bedrijf": {
+          "name": "plan_id_bedrijf",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "bedrijf_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.plan_vaststelling": {
+      "name": "plan_vaststelling",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "versie": {
+          "name": "versie",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vastgesteld_op": {
+          "name": "vastgesteld_op",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vermelding": {
+          "name": "vermelding",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "momentopname": {
+          "name": "momentopname",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "geregistreerd_op": {
+          "name": "geregistreerd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "geregistreerd_door": {
+          "name": "geregistreerd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "plan_vaststelling_geregistreerd_door_auth_user_id_fk": {
+          "name": "plan_vaststelling_geregistreerd_door_auth_user_id_fk",
+          "tableFrom": "plan_vaststelling",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "geregistreerd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "plan_vaststelling_plan_fk": {
+          "name": "plan_vaststelling_plan_fk",
+          "tableFrom": "plan_vaststelling",
+          "tableTo": "plan",
+          "columnsFrom": [
+            "plan_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "plan_vaststelling_versie": {
+          "name": "plan_vaststelling_versie",
+          "nullsNotDistinct": false,
+          "columns": [
+            "plan_id",
+            "versie"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.planopname": {
+      "name": "planopname",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan_id": {
+          "name": "plan_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actie_id": {
+          "name": "actie_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "opgenomen_op": {
+          "name": "opgenomen_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "opgenomen_door": {
+          "name": "opgenomen_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verwijderd_op": {
+          "name": "verwijderd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "verwijderd_door": {
+          "name": "verwijderd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "planopname_een_actief": {
+          "name": "planopname_een_actief",
+          "columns": [
+            {
+              "expression": "plan_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "actie_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"planopname\".\"verwijderd_op\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "planopname_actie_idx": {
+          "name": "planopname_actie_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "actie_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "planopname_opgenomen_door_auth_user_id_fk": {
+          "name": "planopname_opgenomen_door_auth_user_id_fk",
+          "tableFrom": "planopname",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "opgenomen_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "planopname_verwijderd_door_auth_user_id_fk": {
+          "name": "planopname_verwijderd_door_auth_user_id_fk",
+          "tableFrom": "planopname",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "verwijderd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "planopname_plan_fk": {
+          "name": "planopname_plan_fk",
+          "tableFrom": "planopname",
+          "tableTo": "plan",
+          "columnsFrom": [
+            "plan_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "planopname_actie_fk": {
+          "name": "planopname_actie_fk",
+          "tableFrom": "planopname",
+          "tableTo": "actie",
+          "columnsFrom": [
+            "actie_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.roltoewijzing": {
+      "name": "roltoewijzing",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "persoon_id": {
+          "name": "persoon_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol": {
+          "name": "rol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "omschrijving": {
+          "name": "omschrijving",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eenheid_id": {
+          "name": "eenheid_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "van": {
+          "name": "van",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tot": {
+          "name": "tot",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aangemaakt_op": {
+          "name": "aangemaakt_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "aangemaakt_door": {
+          "name": "aangemaakt_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "roltoewijzing_persoon_idx": {
+          "name": "roltoewijzing_persoon_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "persoon_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "roltoewijzing_rol_idx": {
+          "name": "roltoewijzing_rol_idx",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rol",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "roltoewijzing_bedrijf_id_bedrijf_id_fk": {
+          "name": "roltoewijzing_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "roltoewijzing",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "roltoewijzing_aangemaakt_door_auth_user_id_fk": {
+          "name": "roltoewijzing_aangemaakt_door_auth_user_id_fk",
+          "tableFrom": "roltoewijzing",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "aangemaakt_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "roltoewijzing_gewijzigd_door_auth_user_id_fk": {
+          "name": "roltoewijzing_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "roltoewijzing",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "roltoewijzing_persoon_fk": {
+          "name": "roltoewijzing_persoon_fk",
+          "tableFrom": "roltoewijzing",
+          "tableTo": "persoon",
+          "columnsFrom": [
+            "persoon_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "roltoewijzing_eenheid_fk": {
+          "name": "roltoewijzing_eenheid_fk",
+          "tableFrom": "roltoewijzing",
+          "tableTo": "organisatie_eenheid",
+          "columnsFrom": [
+            "eenheid_id",
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id",
+            "bedrijf_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.auth_session": {
+      "name": "auth_session",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "auth_session_user_idx": {
+          "name": "auth_session_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "auth_session_user_id_auth_user_id_fk": {
+          "name": "auth_session_user_id_auth_user_id_fk",
+          "tableFrom": "auth_session",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "auth_session_token_unique": {
+          "name": "auth_session_token_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.toegang": {
+      "name": "toegang",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gebruiker_id": {
+          "name": "gebruiker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rol": {
+          "name": "rol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "toegekend_op": {
+          "name": "toegekend_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "toegekend_door": {
+          "name": "toegekend_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ingetrokken_op": {
+          "name": "ingetrokken_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ingetrokken_door": {
+          "name": "ingetrokken_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "toegang_een_actieve_per_bedrijf": {
+          "name": "toegang_een_actieve_per_bedrijf",
+          "columns": [
+            {
+              "expression": "bedrijf_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "gebruiker_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"toegang\".\"ingetrokken_op\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "toegang_gebruiker_idx": {
+          "name": "toegang_gebruiker_idx",
+          "columns": [
+            {
+              "expression": "gebruiker_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "toegang_bedrijf_id_bedrijf_id_fk": {
+          "name": "toegang_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "toegang",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "toegang_gebruiker_id_auth_user_id_fk": {
+          "name": "toegang_gebruiker_id_auth_user_id_fk",
+          "tableFrom": "toegang",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gebruiker_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "toegang_toegekend_door_auth_user_id_fk": {
+          "name": "toegang_toegekend_door_auth_user_id_fk",
+          "tableFrom": "toegang",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "toegekend_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "toegang_ingetrokken_door_auth_user_id_fk": {
+          "name": "toegang_ingetrokken_door_auth_user_id_fk",
+          "tableFrom": "toegang",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "ingetrokken_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.toegang_module": {
+      "name": "toegang_module",
+      "schema": "",
+      "columns": {
+        "bedrijf_id": {
+          "name": "bedrijf_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gebruiker_id": {
+          "name": "gebruiker_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_slug": {
+          "name": "module_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "niveau": {
+          "name": "niveau",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "gewijzigd_op": {
+          "name": "gewijzigd_op",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "gewijzigd_door": {
+          "name": "gewijzigd_door",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "toegang_module_bedrijf_id_bedrijf_id_fk": {
+          "name": "toegang_module_bedrijf_id_bedrijf_id_fk",
+          "tableFrom": "toegang_module",
+          "tableTo": "bedrijf",
+          "columnsFrom": [
+            "bedrijf_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "toegang_module_gebruiker_id_auth_user_id_fk": {
+          "name": "toegang_module_gebruiker_id_auth_user_id_fk",
+          "tableFrom": "toegang_module",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gebruiker_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "toegang_module_gewijzigd_door_auth_user_id_fk": {
+          "name": "toegang_module_gewijzigd_door_auth_user_id_fk",
+          "tableFrom": "toegang_module",
+          "tableTo": "auth_user",
+          "columnsFrom": [
+            "gewijzigd_door"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "toegang_module_bedrijf_id_gebruiker_id_module_slug_pk": {
+          "name": "toegang_module_bedrijf_id_gebruiker_id_module_slug_pk",
+          "columns": [
+            "bedrijf_id",
+            "gebruiker_id",
+            "module_slug"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.auth_user": {
+      "name": "auth_user",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "image": {
+          "name": "image",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "kis_beheerder": {
+          "name": "kis_beheerder",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "wachtwoord_wijzigen": {
+          "name": "wachtwoord_wijzigen",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "geblokkeerd": {
+          "name": "geblokkeerd",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "auth_user_email_unique": {
+          "name": "auth_user_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.auth_verification": {
+      "name": "auth_verification",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "auth_verification_identifier_idx": {
+          "name": "auth_verification_identifier_idx",
+          "columns": [
+            {
+              "expression": "identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

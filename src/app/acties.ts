@@ -18,7 +18,7 @@ import { beeindigGebruik, laadBestandOp, registreerGebruik, verwijderBestand, ty
 import { maakLogboekitem, verwijderBijlage, voegBijlagenToe, wijzigLogboekitem } from "@/kern/logboek";
 import {
   beeindigNace, beeindigRol, hefEenheidOp, kenRolToe, maakEenheid, maakHoofdactiviteit, maakPersoon, voegNaceToe,
-  wijzigEenheid, wijzigIdentiteit, wijzigPersoon, zetPersoonActief,
+  wijzigEenheid, wijzigIdentiteit, wijzigKenmerken, wijzigPersoon, zetPersoonActief,
 } from "@/kern/bedrijfsprofiel";
 import {
   hernoemCategorie, verplaatsCategorie, voegCategorieToe, zetCategorieActief,
@@ -31,6 +31,12 @@ import {
   verwijderLogo, wijzigExternContact, wijzigExterneOrganisatie, wijzigHuisstijlKleur, wijzigNoodgegevens,
 } from "@/kern/profiel-deel2";
 import { hernoemSoort, verplaatsSoort, voegSoortToe, zetSoortActief } from "@/kern/document-soorten";
+import {
+  evalueerActie, haalUitPlan, koppelLogboekAanActie, maakActie, maakVervolgactie, maakActieUitLogboek, neemOpInPlan, ontkoppelLogboekVanActie, schrapActie,
+  verwijderActieBijlage, voegActieBijlagenToe, koppelDocumentAanActie, ontkoppelDocumentVanActie, volgActieOp, werkPlanningBij, wijzigActie, wisActie,
+} from "@/kern/acties";
+import { actualiseerGpp, maakPlan, neemOverUitVorigPlan, stelPlanVast, wijzigPlan } from "@/kern/plannen";
+import { hernoemDomein, voegDomeinToe, zetDomeinActief } from "@/kern/actie-domeinen";
 import {
   archiveer, herstel, maakVerwijderingOngedaan, verwijderLogboekitem, wijzigArchieftermijn, wijzigStatus,
 } from "@/kern/logboek-verwerking";
@@ -388,6 +394,13 @@ async function profielHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typ
   return { ok };
 }
 
+export async function bewaarKenmerken(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return profielHandeling(fd, (ctx) => wijzigKenmerken(ctx, {
+    aantalWerknemers: tekst(fd, "aantalWerknemers"), categorieOnderneming: tekst(fd, "categorieOnderneming"),
+    ipaOpleidingsniveau: tekst(fd, "ipaOpleidingsniveau"),
+  }), "Kenmerken bewaard.");
+}
+
 export async function bewaarIdentiteit(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   const v = (k: string) => tekst(fd, k);
   return profielHandeling(fd, (ctx) => wijzigIdentiteit(ctx, {
@@ -637,4 +650,233 @@ export async function zetSoortActiefActie(_: ActieStaat | null, fd: FormData): P
 export async function verplaatsSoortActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
   const richting = tekst(fd, "richting") === "op" ? "op" : "neer";
   return soortHandeling(fd, (ctx) => verplaatsSoort(ctx, tekst(fd, "code"), richting), "Volgorde gewijzigd.");
+}
+
+/* ---------- Acties, GPP en JAP (stap 8) ---------- */
+
+const actieUit = (fd: FormData) => ({
+  titel: tekst(fd, "titel"), omschrijving: tekst(fd, "omschrijving"), verantwoordelijke: tekst(fd, "verantwoordelijke"),
+  geplandJaar: tekst(fd, "geplandJaar"), codexBoek: tekst(fd, "codexBoek"),
+  deadline: tekst(fd, "deadline"), prioriteit: tekst(fd, "prioriteit"), eenheidId: tekst(fd, "eenheidId"), domein: tekst(fd, "domein"),
+  middelen: tekst(fd, "middelen"),
+});
+const planIdsUit = (fd: FormData) => fd.getAll("planIds").map(String).filter(Boolean);
+
+/** Een actie verschijnt in de lijst, de plannen, Mijn taken, het logboek en de persoonsfiche: alles verversen. */
+function verversActies(id?: string) {
+  revalidatePath("/gpp-jap", "layout");
+  revalidatePath("/taken");
+  revalidatePath("/logboek", "layout");
+  revalidatePath("/bedrijfsprofiel", "layout");
+  revalidatePath("/");
+  if (id) revalidatePath(`/gpp-jap/acties/${id}`);
+}
+
+export async function nieuweActieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string; nummer: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await maakActie(ctx, actieUit(fd), { planIds: planIdsUit(fd) });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  redirect(`/gpp-jap/acties/${r.id}`);
+}
+
+async function actieHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>, id: string) => Promise<unknown>, ok: string): Promise<ActieStaat> {
+  // "itemId": het gedeelde bijlagenformulier (logboek) gebruikt die naam.
+  const id = tekst(fd, "actieId") || tekst(fd, "itemId");
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx, id);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies(id);
+  return { ok };
+}
+
+export async function wijzigActieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => wijzigActie(ctx, id, actieUit(fd)), "Gegevens bewaard.");
+}
+
+export async function planningBijwerkenActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => werkPlanningBij(ctx, id, {
+    verantwoordelijke: tekst(fd, "verantwoordelijke"), deadline: tekst(fd, "deadline"), voortgang: tekst(fd, "voortgang"),
+  }), "Bewaard. Overal zichtbaar waar deze actie staat.");
+}
+
+export async function volgActieOpActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => volgActieOp(ctx, id, {
+    status: tekst(fd, "status"), voortgang: tekst(fd, "voortgang"), uitgevoerdOp: tekst(fd, "uitgevoerdOp"), notitie: tekst(fd, "notitie"),
+  }), "Opvolging bewaard.");
+}
+
+export async function schrapActieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => schrapActie(ctx, id, tekst(fd, "reden")), "Actie geschrapt. Ze blijft zichtbaar met de reden.");
+}
+
+export async function wisActieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await wisActie(ctx, tekst(fd, "actieId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  redirect("/gpp-jap");
+}
+
+export async function neemOpInPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => neemOpInPlan(ctx, id, tekst(fd, "planId")), "Opgenomen in het plan.");
+}
+
+export async function haalUitPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => haalUitPlan(ctx, id, tekst(fd, "planId")), "Uit het plan gehaald. De actie zelf blijft bestaan.");
+}
+
+export async function actieBijlagenActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, async (ctx, id) => voegActieBijlagenToe(ctx, id, await bijlagenUit(fd)), "Bijlagen toegevoegd.");
+}
+
+export async function verwijderActieBijlageActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => verwijderActieBijlage(ctx, id, tekst(fd, "gebruikId")), "Bijlage losgekoppeld. Het bestand zelf blijft bewaard.");
+}
+
+/* Intern beschikbaar document */
+
+export async function koppelDocumentActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => koppelDocumentAanActie(ctx, id, tekst(fd, "documentId")), "Document gekoppeld.");
+}
+
+export async function ontkoppelDocumentActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx) => ontkoppelDocumentVanActie(ctx, tekst(fd, "koppelingId")), "Document losgekoppeld.");
+}
+
+/* Van logboek naar actie */
+
+export async function actieUitLogboekActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string; nummer: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await maakActieUitLogboek(ctx, tekst(fd, "itemId"), actieUit(fd), { bijlagenMee: tekst(fd, "bijlagenMee") === "ja", planIds: planIdsUit(fd) });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  redirect(`/gpp-jap/acties/${r.id}?nieuw=logboek`);
+}
+
+export async function koppelAanActieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string; nummer: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await koppelLogboekAanActie(ctx, tekst(fd, "itemId"), tekst(fd, "actie"), { bijlagenMee: tekst(fd, "bijlagenMee") === "ja" });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  return { ok: `Gekoppeld aan ${r.nummer}.` };
+}
+
+export async function ontkoppelActieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await ontkoppelLogboekVanActie(ctx, tekst(fd, "koppelingId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  return { ok: "Ontkoppeld. De bronvermelding blijft op de actie bewaard." };
+}
+
+/* Plannen */
+
+const planUit = (fd: FormData) => ({
+  soort: tekst(fd, "soort"), beginjaar: tekst(fd, "beginjaar"), eindjaar: tekst(fd, "eindjaar"), titel: tekst(fd, "titel"),
+  inleiding: tekst(fd, "inleiding"), gppId: tekst(fd, "gppId"),
+});
+
+export async function nieuwPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await maakPlan(ctx, planUit(fd));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  redirect(`/gpp-jap/plannen/${r.id}`);
+}
+
+async function planHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>, id: string) => Promise<unknown>, ok: string): Promise<ActieStaat> {
+  const id = tekst(fd, "planId");
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx, id);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  return { ok };
+}
+
+export async function wijzigPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return planHandeling(fd, (ctx, id) => wijzigPlan(ctx, id, planUit(fd)), "Plan bewaard.");
+}
+
+export async function stelPlanVastActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return planHandeling(fd, (ctx, id) => stelPlanVast(ctx, id, { vastgesteldOp: tekst(fd, "vastgesteldOp"), vermelding: tekst(fd, "vermelding") }),
+    "Plan vastgesteld. De momentopname is bewaard.");
+}
+
+export async function nieuweActieInPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return planHandeling(fd, (ctx, id) => maakActie(ctx, actieUit(fd), { planIds: [id] }), "Actie aangemaakt en opgenomen in het plan.");
+}
+
+export async function actualiseerGppActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await actualiseerGpp(ctx, tekst(fd, "planId"));
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  redirect(`/gpp-jap/plannen/${r.id}`);
+}
+
+export async function neemOverActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const ids = fd.getAll("actieIds").map(String);
+  let aantal = 0;
+  const staat = await planHandeling(fd, async (ctx, id) => { aantal = await neemOverUitVorigPlan(ctx, id, ids); }, "");
+  return staat.fout ? staat : { ok: `${aantal} ${aantal === 1 ? "actie" : "acties"} opgenomen.` };
+}
+
+export async function bestaandeActieInPlanActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return planHandeling(fd, (ctx, id) => neemOpInPlan(ctx, tekst(fd, "actieId"), id), "Actie opgenomen in het plan.");
+}
+
+/* Domeinen */
+
+async function domeinHandeling(fd: FormData, werk: (ctx: Awaited<ReturnType<typeof contextVoorActie>>) => Promise<unknown>, ok: string): Promise<ActieStaat> {
+  try {
+    const ctx = await contextVoorActie(fd);
+    await werk(ctx);
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies();
+  return { ok };
+}
+
+export async function voegDomeinToeActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return domeinHandeling(fd, (ctx) => voegDomeinToe(ctx, tekst(fd, "naam")), "Domein toegevoegd.");
+}
+
+export async function hernoemDomeinActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return domeinHandeling(fd, (ctx) => hernoemDomein(ctx, tekst(fd, "code"), tekst(fd, "naam")), "Naam bewaard.");
+}
+
+export async function zetDomeinActiefActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  const aan = tekst(fd, "actief") === "ja";
+  return domeinHandeling(fd, (ctx) => zetDomeinActief(ctx, tekst(fd, "code"), aan), aan ? "Ingeschakeld." : "Uitgeschakeld.");
+}
+
+/* Evaluatie en vervolg */
+
+export async function evalueerActieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  return actieHandeling(fd, (ctx, id) => evalueerActie(ctx, id, { evaluatie: tekst(fd, "evaluatie"), vervolgNodig: tekst(fd, "vervolgNodig") === "ja" }),
+    "Evaluatie bewaard.");
+}
+
+export async function vervolgactieActie(_: ActieStaat | null, fd: FormData): Promise<ActieStaat> {
+  let r: { id: string; nummer: string };
+  try {
+    const ctx = await contextVoorActie(fd);
+    r = await maakVervolgactie(ctx, tekst(fd, "actieId"), actieUit(fd), { planIds: planIdsUit(fd) });
+  } catch (e) { return { fout: foutBoodschap(e) }; }
+  verversActies(tekst(fd, "actieId"));
+  return { ok: `Vervolgactie ${r.nummer} aangemaakt en gekoppeld.` };
 }

@@ -9,6 +9,8 @@ import { ActieFormulier } from "@/components/ActieFormulier";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { datumNl, ProfielTabs } from "@/components/Profiel";
 import { PersoonVelden } from "../velden";
+import { actiesVanPersoon, magActiesLezen } from "@/kern/acties";
+import { ActiesTabel } from "@/components/Acties";
 
 /** Eén persoon: gegevens, lopende rollen en historiek van rollen. */
 export default async function PersoonDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -27,6 +29,7 @@ export default async function PersoonDetail({ params }: { params: Promise<{ id: 
   const eenheden = p.eenheden.filter((e) => !e.opgehevenOp);
   const leidinggevende = x.rapporteertAanId ? p.personen.find((q) => q.id === x.rapporteertAanId) : undefined;
   const medewerkers = p.personen.filter((q) => q.rapporteertAanId === x.id && !q.inactiefOp);
+  const acties = await actiesVanPersoon(ctx, x.id);
   const voor = (eid: string | null) => (eid ? eenheidPad(eid, p.eenheden) : "Heel het bedrijf");
 
   return (
@@ -47,6 +50,12 @@ export default async function PersoonDetail({ params }: { params: Promise<{ id: 
         <dt>KIS-account</dt><dd>{x.account ? `${x.account.naam} (${x.account.email})` : <span className="uitleg">Geen</span>}</dd>
       </dl>
 
+      {magActiesLezen(ctx) && (
+        <>
+          <h2>Acties waarvoor {x.voornaam} verantwoordelijk is</h2>
+          {acties.length === 0 ? <p className="uitleg">Geen acties.</p> : <ActiesTabel acties={acties} metVerantwoordelijke={false} />}
+        </>
+      )}
       <h2>Lopende rollen</h2>
       {lopend.length === 0 ? <p className="uitleg">Geen lopende rollen.</p> : (
         <table className="tabel">

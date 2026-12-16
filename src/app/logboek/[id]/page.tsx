@@ -14,24 +14,28 @@ import { ActieFormulier } from "@/components/ActieFormulier";
 import { BijlagenToevoegen, LogboekBewerken } from "@/components/LogboekFormulieren";
 import { GeenToegangMelding } from "@/components/GeenToegang";
 import { tijd } from "@/components/LogboekLijst";
+import { actieKeuzes, actieNummers, actiesVanLogboekitem, magActiesBeheren } from "@/kern/acties";
+import { actieUitLogboekActie, koppelAanActieActie, ontkoppelActieActie } from "@/app/acties";
+import { ActieVelden, ActieStatusLabel, Deadline } from "@/components/Acties";
 
 const VELD_NAMEN: Record<string, string> = { titel: "titel", tekst: "tekst", categorie: "categorie", vertrouwelijk: "vertrouwelijkheid" };
 
 /** Korte omschrijving van een gebeurtenis in de historiek (nooit de inhoud zelf). */
-function omschrijving(g: { soort: string; statusVoor: string; statusNa: string; gegevens: unknown }): string {
+function omschrijving(g: { soort: string; statusVoor: string; statusNa: string; gegevens: unknown },
+  omschrijf: (k: { type: string; id: string }) => string = koppelOmschrijving): string {
   const d = (g.gegevens ?? {}) as Record<string, unknown>;
   switch (g.soort) {
     case "status_gewijzigd": {
       const overgang = `${STATUS_NAMEN[g.statusVoor] ?? g.statusVoor} → ${STATUS_NAMEN[g.statusNa] ?? g.statusNa}`;
       if (g.statusNa !== "verwerkt" || !Array.isArray(d.koppelingen)) return overgang;
       // Automatisch vastgelegd bij Verwerkt: naar welke hoofdstukken het item toen gekoppeld was.
-      const doelen = (d.koppelingen as { type: string; id: string }[]).map(koppelOmschrijving);
+      const doelen = (d.koppelingen as { type: string; id: string }[]).map(omschrijf);
       return `${overgang}; verwerkt naar: ${doelen.length ? doelen.join(", ") : "nog geen hoofdstuk gekoppeld"}`;
     }
     case "aangevuld": return Array.isArray(d.velden) ? d.velden.map((v) => VELD_NAMEN[String(v)] ?? String(v)).join(", ") : "";
     case "bijlage_toegevoegd": case "bijlage_losgekoppeld": return String(d.naam ?? "");
     case "gearchiveerd": return d.automatisch ? "automatisch, na de termijn zonder activiteit" : "";
-    case "gekoppeld": case "ontkoppeld": return koppelOmschrijving({ type: String(d.type ?? ""), id: String(d.id ?? "") });
+    case "gekoppeld": case "ontkoppeld": return omschrijf({ type: String(d.type ?? ""), id: String(d.id ?? "") });
     default: return "";
   }
 }
@@ -47,6 +51,17 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
   if (!item) notFound();
   const [historiek, instellingen, categorieen] = await Promise.all([historiekVan(ctx, id), logboekInstellingen(ctx), categorieenVan(ctx)]);
   const koppelingen = historiek?.koppelingen ?? [];
+  // Stap 8: gekoppelde acties met hun actuele gegevens, en nummers in plaats van interne id's.
+  const actiesHier = await actiesVanLogboekitem(ctx, id);
+  const actieIds = [...koppelingen.flatMap((k) => [k.doelType === "actie" ? k.doelId : "", k.bronType === "actie" ? k.bronId : ""]),
+    ...(historiek?.gebeurtenissen ?? []).flatMap((g) => {
+      const d = (g.gegevens ?? {}) as { type?: string; id?: string; koppelingen?: { type: string; id: string }[] };
+      return [d.type === "actie" ? String(d.id) : "", ...(d.koppelingen ?? []).filter((x) => x.type === "actie").map((x) => x.id)];
+    })].filter(Boolean);
+  const nummers = await actieNummers(ctx, actieIds);
+  const omschrijf = (k: { type: string; id: string }) => koppelOmschrijving(k.type === "actie" ? { type: k.type, id: nummers[k.id] ?? "" } : k);
+  const naarActie = item.magVerwerken && magActiesBeheren(ctx) && !item.verwijderdOp;
+  const keuzes = naarActie ? await actieKeuzes(ctx) : null;
   const b = ctx.bedrijf.id;
   const verwijderd = !!item.verwijderdOp;
   const gearchiveerd = !!item.gearchiveerdOp;
@@ -90,7 +105,7 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
           {item.status === "verwerkt" && (
             <span className="uitleg"> · verwerkt naar: {koppelingen.length
               ? koppelingen.map((k) => k.bronType === "logboekitem" && k.bronId === item.id
-                ? koppelOmschrijving({ type: k.doelType, id: k.doelId }) : koppelOmschrijving({ type: k.bronType, id: k.bronId })).join(", ")
+                ? omschrijf({ type: k.doelType, id: k.doelId }) : omschrijf({ type: k.bronType, id: k.bronId })).join(", ")
               : "nog geen hoofdstuk gekoppeld"}</span>
           )}</dd>
         {item.vertrouwelijk && (
@@ -172,16 +187,70 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
 
       <h2>Koppelingen</h2>
       {koppelingen.length === 0
-        ? <p className="uitleg">Nog geen koppelingen. Koppelen aan meldingen, acties of de agenda kan zodra die hoofdstukken gebouwd zijn.</p>
+        ? <p className="uitleg">Nog geen koppelingen. Koppelen aan een actie kan hieronder; meldingen en agenda volgen later.</p>
         : (
           <ul>
             {koppelingen.map((k) => {
               const ander = k.bronType === "logboekitem" && k.bronId === item.id
-                ? koppelOmschrijving({ type: k.doelType, id: k.doelId }) : koppelOmschrijving({ type: k.bronType, id: k.bronId });
+                ? omschrijf({ type: k.doelType, id: k.doelId }) : omschrijf({ type: k.bronType, id: k.bronId });
               return <li key={k.id}>{ander} <span className="uitleg">· sinds {tijd(k.gekoppeldOp)}</span></li>;
             })}
           </ul>
         )}
+
+      <h2>Acties</h2>
+      {actiesHier.length === 0 ? <p className="uitleg">Nog geen acties gekoppeld.</p> : (
+        <table className="tabel">
+          <thead><tr><th>Actie</th><th>Verantwoordelijke</th><th>Deadline</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {actiesHier.map((a) => (
+              <tr key={a.koppelingId}>
+                <td>{a.beperkt ? a.nummer : <Link href={`/gpp-jap/acties/${a.id}`}>{a.nummer} · {a.titel}</Link>}
+                  {!a.beperkt && a.onvolledig && <> <span className="badge badge-onvolledig">Planning onvolledig</span></>}</td>
+                <td>{a.verantwoordelijke ?? <span className="uitleg">—</span>}</td>
+                <td><Deadline a={a} /></td>
+                <td><ActieStatusLabel status={a.status} /></td>
+                <td>{naarActie && (
+                  <ActieFormulier actie={ontkoppelActieActie} knop="Ontkoppelen" className="formulier-rij inline" gevaar>
+                    <input type="hidden" name="bedrijfId" value={b} />
+                    <input type="hidden" name="koppelingId" value={a.koppelingId} />
+                  </ActieFormulier>
+                )}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="uitleg">Deze gegevens komen rechtstreeks van de actie: wat in het GPP of JAP wijzigt, zie je hier meteen.</p>
+      {naarActie && keuzes && (
+        <section className="vak vak-verwerking">
+          <h2>Naar een actie</h2>
+          <p className="uitleg">Maak een nieuwe actie of koppel aan een bestaande (bv. als dezelfde trap al eerder gemeld werd). Een eerste koppeling sluit verdere niet uit. Een gearchiveerd item komt door een nieuwe koppeling terug uit het archief.
+            Planningsgegevens zijn niet verplicht: de actie toont daarna wat nog ontbreekt.</p>
+          <details open={actiesHier.length === 0}>
+            <summary>Nieuwe actie maken uit dit item</summary>
+            <ActieFormulier actie={actieUitLogboekActie} knop="Actie aanmaken en koppelen">
+              <input type="hidden" name="bedrijfId" value={b} />
+              <input type="hidden" name="itemId" value={item.id} />
+              <ActieVelden keuzes={keuzes} metPlannen waarde={{ titel: item.titel, omschrijving: item.tekst, verantwoordelijkeId: null, deadline: null,
+                prioriteit: null, eenheidId: null, domein: null, middelen: null }} />
+              {item.bijlagen.length > 0 && !item.vertrouwelijk && (
+                <label className="vinkje"><input type="checkbox" name="bijlagenMee" value="ja" defaultChecked /> Bijlagen van dit item ook bij de actie tonen (niet gekopieerd)</label>
+              )}
+              {item.vertrouwelijk && <p className="uitleg">Vertrouwelijk item: de bijlagen gaan niet mee naar de actie en de herkomst toont enkel het nummer aan wie vertrouwelijke gegevens niet mag zien.</p>}
+            </ActieFormulier>
+          </details>
+          <details>
+            <summary>Koppelen aan een bestaande actie</summary>
+            <ActieFormulier actie={koppelAanActieActie} knop="Koppelen" className="formulier-rij">
+              <input type="hidden" name="bedrijfId" value={b} />
+              <input type="hidden" name="itemId" value={item.id} />
+              <input name="actie" required placeholder="ACT-2026-0001" aria-label="Actienummer" />
+              {item.bijlagen.length > 0 && !item.vertrouwelijk && <input type="hidden" name="bijlagenMee" value="ja" />}
+            </ActieFormulier>
+          </details>
+        </section>
+      )}
 
       {item.magVerwijderen && !verwijderd && (
         koppelingen.length > 0
@@ -209,7 +278,7 @@ export default async function LogboekDetail({ params }: { params: Promise<{ id: 
           {(historiek?.gebeurtenissen ?? []).map((g) => (
             <tr key={g.id}>
               <td className="nowrap">{tijd(g.tijdstip)}</td>
-              <td>{GEBEURTENIS_NAMEN[g.soort] ?? g.soort}{omschrijving(g) && <span className="uitleg"> · {omschrijving(g)}</span>}</td>
+              <td>{GEBEURTENIS_NAMEN[g.soort] ?? g.soort}{omschrijving(g, omschrijf) && <span className="uitleg"> · {omschrijving(g, omschrijf)}</span>}</td>
               <td>{g.door ? g.doorNaam : "KIS (automatisch)"}</td>
               <td>{g.toelichting}</td>
             </tr>

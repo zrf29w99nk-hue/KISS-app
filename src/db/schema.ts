@@ -101,6 +101,12 @@ export const bedrijf = pgTable("bedrijf", {
   noodVerzamelplaats: text("nood_verzamelplaats"),
   noodEhbo: text("nood_ehbo"),
   noodNummers: text("nood_nummers"),
+  /* Stap 8 (aanvulling 16/12): gegevens voor de beschrijving van de organisatie in GPP/JAP. */
+  aantalWerknemers: integer("aantal_werknemers"),
+  /** Categorie van de onderneming (A, B, C of D; Codex boek II, te valideren). */
+  categorieOnderneming: text("categorie_onderneming"),
+  /** Opleidingsniveau van de interne preventieadviseur (code, te valideren). */
+  ipaOpleidingsniveau: text("ipa_opleidingsniveau"),
 });
 
 /**
@@ -690,3 +696,222 @@ export const toegangModule = pgTable("toegang_module", {
   gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
   gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
 }, (t) => [primaryKey({ columns: [t.bedrijfId, t.gebruikerId, t.moduleSlug] })]);
+
+/* ---------- Stap 8: acties, GPP en JAP ---------- */
+
+/**
+ * Domeinen voor acties per bedrijf (bv. veiligheid, gezondheid, psychosociaal).
+ * Zoals de documentsoorten: KIS geeft een basislijst mee, vaste code, naam
+ * aanpasbaar, nooit verwijderen, enkel uitschakelen. Beheer: enkel admin.
+ * De lijst is een VOORSTEL en geen wettelijke opsomming.
+ */
+export const actieDomein = pgTable("actie_domein", {
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  code: text("code").notNull(),
+  naam: text("naam").notNull(),
+  volgorde: integer("volgorde").notNull(),
+  actief: boolean("actief").notNull().default(true),
+  standaard: boolean("standaard").notNull().default(false),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [primaryKey({ columns: [t.bedrijfId, t.code] })]);
+
+/**
+ * Actie: een maatregel of opvolgactie. BESTAAT MAAR ÉÉN KEER. GPP en JAP
+ * verwijzen ernaar via planopname; andere hoofdstukken tonen dezelfde rij.
+ *
+ * - Enkel de titel is verplicht. Zonder verantwoordelijke of deadline is de
+ *   planning "onvolledig" (afgeleid, geen apart veld).
+ * - Verantwoordelijke = persoon uit het bedrijfsprofiel. Heeft die persoon een
+ *   account, dan staat de actie in zijn of haar takenlijst (Mijn taken).
+ * - Status: open, in_uitvoering, uitgevoerd, geschrapt (met reden).
+ * - Elke wijziging komt in actie_gebeurtenis (enkel triggers schrijven).
+ * - Nooit hard verwijderd: "verwijderd_op" enkel voor een vergissing binnen
+ *   24 uur zonder koppelingen of planopname (BESLIST door Rob, 14/12/2026).
+ */
+export const actie = pgTable("actie", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  /** Registratiejaar en volgnummer (ACT-jaar-volgnr): gezet door de databank, onveranderlijk. */
+  jaar: integer("jaar").notNull(),
+  volgnummer: integer("volgnummer").notNull(),
+  titel: text("titel").notNull(),
+  omschrijving: text("omschrijving"),
+  verantwoordelijkeId: uuid("verantwoordelijke_id"),
+  /**
+   * Of een andere soort verantwoordelijke (BESLIST Rob, 16/12/2026): een
+   * functie (code uit VERANTWOORDELIJKE_FUNCTIES), een afdeling/vestiging of
+   * een externe organisatie. Hoogstens één van de vier is ingevuld. Enkel een
+   * persoon met een account ziet de actie in Mijn taken.
+   */
+  verantwoordelijkeFunctie: text("verantwoordelijke_functie"),
+  verantwoordelijkeEenheidId: uuid("verantwoordelijke_eenheid_id"),
+  verantwoordelijkeExternId: uuid("verantwoordelijke_extern_id"),
+  deadline: date("deadline"),
+  /**
+   * Gepland jaar (BESLIST Rob, 16/12/2026). Zonder manuele keuze volgt het uit
+   * de prioriteit: HOOG = startjaar van het GPP, MIDDEL +2, LAAG +4.
+   */
+  geplandJaar: integer("gepland_jaar"),
+  geplandJaarManueel: boolean("gepland_jaar_manueel").notNull().default(false),
+  /** Codexboek I-X of "andere" (naast het domein). */
+  codexBoek: text("codex_boek"),
+  /** Eerste deadline die ooit ingevuld werd (gezet door de databank), om uitstel zichtbaar te maken. */
+  eersteDeadline: date("eerste_deadline"),
+  /** hoog, middel, laag of leeg. */
+  prioriteit: text("prioriteit"),
+  eenheidId: uuid("eenheid_id"),
+  /** Code uit actie_domein van het bedrijf. */
+  domein: text("domein"),
+  /** Geraamde middelen (budget, uren, externe hulp), vrije tekst. */
+  middelen: text("middelen"),
+  status: text("status").notNull().default("open"),
+  /** Voortgang in procent (0-100). */
+  voortgang: integer("voortgang").notNull().default(0),
+  uitgevoerdOp: date("uitgevoerd_op"),
+  geschraptReden: text("geschrapt_reden"),
+  /**
+   * Evaluatie na uitvoering (BESLIST door Rob, 14/12/2026): vrije tekst en
+   * of er een vervolg nodig is (een opname in een later JAP of GPP, of een
+   * vervolgactie). Uitgevoerd zonder vervolg = afgeleid "doeltreffend"; dat
+   * is een afleiding, geen uitdrukkelijk oordeel.
+   */
+  evaluatie: text("evaluatie"),
+  vervolgNodig: boolean("vervolg_nodig").notNull().default(false),
+  geevalueerdOp: timestamp("geevalueerd_op", { withTimezone: true }),
+  geevalueerdDoor: text("geevalueerd_door").references(() => user.id, { onDelete: "restrict" }),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  verwijderdOp: timestamp("verwijderd_op", { withTimezone: true }),
+  verwijderdDoor: text("verwijderd_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  unique("actie_id_bedrijf").on(t.id, t.bedrijfId),
+  unique("actie_nummer").on(t.bedrijfId, t.jaar, t.volgnummer),
+  foreignKey({ name: "actie_verantwoordelijke_fk", columns: [t.verantwoordelijkeId, t.bedrijfId], foreignColumns: [persoon.id, persoon.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "actie_eenheid_fk", columns: [t.eenheidId, t.bedrijfId], foreignColumns: [organisatieEenheid.id, organisatieEenheid.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "actie_verantw_eenheid_fk", columns: [t.verantwoordelijkeEenheidId, t.bedrijfId], foreignColumns: [organisatieEenheid.id, organisatieEenheid.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "actie_verantw_extern_fk", columns: [t.verantwoordelijkeExternId, t.bedrijfId], foreignColumns: [externeOrganisatie.id, externeOrganisatie.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "actie_domein_fk", columns: [t.bedrijfId, t.domein], foreignColumns: [actieDomein.bedrijfId, actieDomein.code] }).onDelete("restrict"),
+  index("actie_bedrijf_idx").on(t.bedrijfId, t.status, t.deadline),
+  index("actie_verantwoordelijke_idx").on(t.bedrijfId, t.verantwoordelijkeId),
+]);
+
+/**
+ * Historiek van een actie: aangemaakt, gewijzigd (welke velden, oud en nieuw),
+ * opgenomen in of gehaald uit een plan, gekoppeld of ontkoppeld. Enkel
+ * databanktriggers schrijven hierin; onveranderlijk.
+ */
+export const actieGebeurtenis = pgTable("actie_gebeurtenis", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  actieId: uuid("actie_id").notNull(),
+  soort: text("soort").notNull(),
+  tijdstip: timestamp("tijdstip", { withTimezone: true }).notNull().defaultNow(),
+  door: text("door"),
+  /** Korte notitie bij de wijziging, bv. een voortgangsupdate. */
+  toelichting: text("toelichting"),
+  gegevens: jsonb("gegevens").notNull().default({}),
+}, (t) => [index("actie_gebeurtenis_actie_idx").on(t.bedrijfId, t.actieId, t.id)]);
+
+/**
+ * Vaste bronvermelding: wat er gemeld werd op het moment dat een bron (nu een
+ * logboekitem) aan de actie gekoppeld werd. Historische inhoud, geen kopie
+ * die meeloopt. Blijft bestaan als het logboekitem later verdwijnt.
+ */
+export const actieBron = pgTable("actie_bron", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  actieId: uuid("actie_id").notNull(),
+  koppelingId: uuid("koppeling_id").notNull().references(() => koppeling.id, { onDelete: "restrict" }),
+  bronType: text("bron_type").notNull(),
+  bronId: text("bron_id").notNull(),
+  bronNummer: text("bron_nummer").notNull(),
+  bronTitel: text("bron_titel").notNull(),
+  bronTekst: text("bron_tekst"),
+  bronAuteur: text("bron_auteur"),
+  bronGeregistreerdOp: timestamp("bron_geregistreerd_op", { withTimezone: true }).notNull(),
+  /** Vertrouwelijke bron: titel en tekst enkel voor wie vertrouwelijke gegevens mag zien. */
+  vertrouwelijk: boolean("vertrouwelijk").notNull().default(false),
+  vastgelegdOp: timestamp("vastgelegd_op", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  foreignKey({ name: "actie_bron_actie_fk", columns: [t.actieId, t.bedrijfId], foreignColumns: [actie.id, actie.bedrijfId] }).onDelete("restrict"),
+  index("actie_bron_actie_idx").on(t.bedrijfId, t.actieId),
+]);
+
+/**
+ * Plan: globaal preventieplan (GPP, periode van jaar tot jaar) of
+ * jaaractieplan (JAP, één jaar, optioneel bij een GPP). De periode legt KIS
+ * niet op (TE VALIDEREN: Codex boek I titel 2). Hoogstens één GPP per periode
+ * (geen overlap) en één JAP per jaar.
+ */
+export const plan = pgTable("plan", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  soort: text("soort").notNull(),
+  beginjaar: integer("beginjaar").notNull(),
+  eindjaar: integer("eindjaar").notNull(),
+  titel: text("titel").notNull(),
+  /** Inleiding: doelstellingen, prioriteiten (vrije tekst). */
+  inleiding: text("inleiding"),
+  gppId: uuid("gpp_id"),
+  /** Rollend GPP: het GPP dat door dit GPP geactualiseerd (vervangen) wordt. */
+  vorigGppId: uuid("vorig_gpp_id"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  unique("plan_id_bedrijf").on(t.id, t.bedrijfId),
+  foreignKey({ name: "plan_gpp_fk", columns: [t.gppId, t.bedrijfId], foreignColumns: [t.id, t.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "plan_vorig_gpp_fk", columns: [t.vorigGppId, t.bedrijfId], foreignColumns: [t.id, t.bedrijfId] }).onDelete("restrict"),
+  uniqueIndex("plan_een_opvolger").on(t.vorigGppId).where(sql`${t.vorigGppId} is not null`),
+  uniqueIndex("plan_een_jap_per_jaar").on(t.bedrijfId, t.beginjaar).where(sql`${t.soort} = 'jap'`),
+  index("plan_bedrijf_idx").on(t.bedrijfId, t.soort, t.beginjaar),
+]);
+
+/**
+ * Planopname: "actie A staat in plan P". Een verwijzing, geen kopie. Uit het
+ * plan halen = markering (historiek blijft). Eén actie kan in een GPP én in
+ * een of meer JAP's staan.
+ */
+export const planopname = pgTable("planopname", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  planId: uuid("plan_id").notNull(),
+  actieId: uuid("actie_id").notNull(),
+  opgenomenOp: timestamp("opgenomen_op", { withTimezone: true }).notNull().defaultNow(),
+  opgenomenDoor: text("opgenomen_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  verwijderdOp: timestamp("verwijderd_op", { withTimezone: true }),
+  verwijderdDoor: text("verwijderd_door").references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  foreignKey({ name: "planopname_plan_fk", columns: [t.planId, t.bedrijfId], foreignColumns: [plan.id, plan.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "planopname_actie_fk", columns: [t.actieId, t.bedrijfId], foreignColumns: [actie.id, actie.bedrijfId] }).onDelete("restrict"),
+  uniqueIndex("planopname_een_actief").on(t.planId, t.actieId).where(sql`${t.verwijderdOp} is null`),
+  index("planopname_actie_idx").on(t.bedrijfId, t.actieId),
+]);
+
+/**
+ * Vaststelling van een plan (bv. na advies van het overlegorgaan): datum,
+ * vrije vermelding en een vaste momentopname van het plan en zijn acties.
+ * Onveranderlijk. Zonder vaststelling is een plan "Concept – niet bevestigd"
+ * (BESLIST door Rob, 14/12/2026).
+ */
+export const planVaststelling = pgTable("plan_vaststelling", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  planId: uuid("plan_id").notNull(),
+  versie: integer("versie").notNull(),
+  vastgesteldOp: date("vastgesteld_op").notNull(),
+  /** Vrije vermelding, bv. "na advies comité PBW van 12/01". Geen wettelijke regel. */
+  vermelding: text("vermelding"),
+  momentopname: jsonb("momentopname").notNull(),
+  geregistreerdOp: timestamp("geregistreerd_op", { withTimezone: true }).notNull().defaultNow(),
+  geregistreerdDoor: text("geregistreerd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  foreignKey({ name: "plan_vaststelling_plan_fk", columns: [t.planId, t.bedrijfId], foreignColumns: [plan.id, plan.bedrijfId] }).onDelete("restrict"),
+  unique("plan_vaststelling_versie").on(t.planId, t.versie),
+]);
