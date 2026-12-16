@@ -325,7 +325,8 @@ export async function haalActie(ctx: BedrijfsContext, id: string) {
 
 /** Keuzelijsten voor de formulieren: actieve personen, eenheden, domeinen en plannen. */
 export async function actieKeuzes(ctx: BedrijfsContext) {
-  vereisRecht(ctx, "acties.lezen");
+  // Ook voor wie vanuit een audit acties maakt zonder recht op GPP en JAP (BESLIST Rob, audit antwoord 9).
+  if (!heeftRecht(ctx, "audit.beheren")) vereisRecht(ctx, "acties.lezen");
   return metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const personen = await tx.select({ id: persoon.id, voornaam: persoon.voornaam, achternaam: persoon.achternaam, functie: persoon.functie,
       actief: sql<boolean>`${persoon.inactiefOp} is null`, heeftAccount: sql<boolean>`${persoon.gebruikerId} is not null` })
@@ -689,10 +690,62 @@ export async function ontkoppelLogboekVanActie(ctx: BedrijfsContext, koppelingId
   if (!UUID.test(koppelingId)) throw new KisFout("Onbekende koppeling.");
   await metBedrijf(ctx.gebruiker.id, ctx.bedrijf.id, async (tx) => {
     const r = await tx.update(koppeling).set({ ontkoppeldOp: new Date(), ontkoppeldDoor: ctx.gebruiker.id })
-      .where(and(eq(koppeling.id, koppelingId), eq(koppeling.bedrijfId, ctx.bedrijf.id), eq(koppeling.doelType, KOPPEL_ACTIE), isNull(koppeling.ontkoppeldOp)))
+      .where(and(eq(koppeling.id, koppelingId), eq(koppeling.bedrijfId, ctx.bedrijf.id), eq(koppeling.bronType, "logboekitem"),
+        eq(koppeling.doelType, KOPPEL_ACTIE), isNull(koppeling.ontkoppeldOp)))
       .returning({ id: koppeling.id });
     if (r.length === 0) throw new KisFout("Onbekende koppeling.");
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Hulp voor andere hoofdstukken (interne audit)                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Nieuwe actie binnen een lopende transactie, zonder rechtencontrole: de
+ * oproeper (bv. de interne audit) controleert zijn eigen recht. Zelfde regels
+ * voor gepland jaar en plannen als maakActie.
+ */
+export async function maakActieInTx(tx: Tx, ctx: BedrijfsContext, invoer: ActieInvoer, opties: { planIds?: string[]; toelichting?: string } = {}) {
+  const g = controleerActie(invoer);
+  if (opties.toelichting) await zetToelichting(tx, opties.toelichting);
+  const [r] = await tx.insert(actie).values({
+    bedrijfId: ctx.bedrijf.id, ...(await metGeplandJaar(tx, ctx, g, opties.planIds ?? [])), jaar: 0, volgnummer: 0, aangemaaktDoor: ctx.gebruiker.id, gewijzigdDoor: ctx.gebruiker.id,
+  }).returning({ id: actie.id, jaar: actie.jaar, volgnummer: actie.volgnummer });
+  if (opties.toelichting) await zetToelichting(tx, "");
+  await voegToeAanPlannen(tx, ctx, r.id, opties.planIds ?? []);
+  return { id: r.id, nummer: actieNummer(r) };
+}
+
+/** Een niet-gewiste actie op id of nummer (ACT-jaar-volgnummer), of fout. */
+export async function vindActieInTx(tx: Tx, ctx: BedrijfsContext, idOfNummer: string) {
+  const n = leesActieNummer(idOfNummer);
+  const voorwaarde = n ? and(eq(actie.jaar, n.jaar), eq(actie.volgnummer, n.volgnummer))
+    : UUID.test(idOfNummer.trim()) ? eq(actie.id, idOfNummer.trim()) : undefined;
+  if (!voorwaarde) throw new KisFout("Kies een actie of geef een actienummer zoals ACT-2026-0001.");
+  const [a] = await tx.select({ id: actie.id, jaar: actie.jaar, volgnummer: actie.volgnummer, status: actie.status }).from(actie)
+    .where(and(eq(actie.bedrijfId, ctx.bedrijf.id), isNull(actie.verwijderdOp), voorwaarde));
+  if (!a) throw new KisFout("Geen actie gevonden met dit nummer.");
+  return { ...a, nummer: actieNummer(a) };
+}
+
+/** Acties op id, met dezelfde afgeleide gegevens als de actielijst. Zonder rechtencontrole (oproeper controleert). */
+export async function actiesOpIdsInTx(tx: Tx, ctx: BedrijfsContext, ids: string[]) {
+  const geldig = [...new Set(ids.filter((x) => UUID.test(x)))];
+  if (geldig.length === 0) return [];
+  const vandaag = vandaagInBelgie();
+  const rijen = await tx.select(lijstVelden).from(actie)
+    .where(and(eq(actie.bedrijfId, ctx.bedrijf.id), isNull(actie.verwijderdOp), inArray(actie.id, geldig)))
+    .orderBy(asc(actie.jaar), asc(actie.volgnummer));
+  return rijen.map((r) => verrijk(r, vandaag));
+}
+
+/** Lopende acties (nummer en titel) om te koppelen, zonder rechtencontrole. */
+export async function lopendeActiesInTx(tx: Tx, ctx: BedrijfsContext) {
+  const r = await tx.select({ id: actie.id, jaar: actie.jaar, volgnummer: actie.volgnummer, titel: actie.titel }).from(actie)
+    .where(and(eq(actie.bedrijfId, ctx.bedrijf.id), isNull(actie.verwijderdOp), inArray(actie.status, ["open", "in_uitvoering"])))
+    .orderBy(desc(actie.jaar), desc(actie.volgnummer)).limit(1000);
+  return r.map((a) => ({ ...a, nummer: actieNummer(a) }));
 }
 
 /* ------------------------------------------------------------------ */

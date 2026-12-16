@@ -5,6 +5,7 @@ import { heeftRecht } from "@/kern/rechten";
 import { MAX_GROOTTE, TOEGELATEN_EXTENSIES } from "@/kern/bestanden";
 import { actieKeuzes, documentenVanActie, haalActie } from "@/kern/acties";
 import { lijstDocumenten } from "@/kern/documenten";
+import { auditVanEisen } from "@/kern/audit";
 import {
   ACTIE_GEBEURTENIS_NAMEN, ACTIE_STATUS_NAMEN, ACTIE_VELD_NAMEN, EFFECTIVITEIT_NAMEN, EFFECTIVITEIT_UITLEG, MAX_EVALUATIE, MAX_NOTITIE, MAX_REDEN, OPVOLG_STATUSSEN, PRIORITEIT_NAMEN, planNaam,
   codexBoekNaam, functieNaam, vandaagInBelgie, type Prioriteit,
@@ -62,6 +63,7 @@ export default async function ActieDetail({ params, searchParams }: { params: Pr
   if (!a) notFound();
   const keuzes = a.magBeheren ? await actieKeuzes(ctx) : null;
   const documenten = await documentenVanActie(ctx, a.id);
+  const audits = await auditVanEisen(ctx, a.bronnen.filter((br) => br.bronType === "audit_vraag").map((br) => br.bronId));
   const kiesbareDocumenten = a.magBeheren && heeftRecht(ctx, "bibliotheek.lezen")
     ? (await lijstDocumenten(ctx, { weergave: "alles", limiet: 500 })).filter((d) => !documenten.some((x) => x.documentId === d.id))
     : [];
@@ -170,7 +172,8 @@ export default async function ActieDetail({ params, searchParams }: { params: Pr
         <ul>
           {a.bronnen.map((br) => (
             <li key={br.id}>
-              {br.link ? <Link href={`/logboek/${br.bronId}`}>{br.nummer}</Link> : br.nummer} · <strong>{br.titel}</strong>
+              {br.link ? <Link href={`/logboek/${br.bronId}`}>{br.nummer}</Link>
+                : audits[br.bronId] ? <Link href={`/audit/${audits[br.bronId]}/eis/${br.bronId}`}>{br.nummer}</Link> : br.nummer} · <strong>{br.titel}</strong>
               <span className="uitleg"> · gemeld {tijd(br.geregistreerdOp)}{br.auteur ? ` door ${br.auteur}` : ""}
                 {br.ontkoppeldOp ? ` · ontkoppeld op ${tijd(br.ontkoppeldOp)}` : ""}</span>
               {br.tekst && <p className="vrije-tekst">{br.tekst}</p>}
@@ -178,7 +181,7 @@ export default async function ActieDetail({ params, searchParams }: { params: Pr
           ))}
         </ul>
       )}
-      <p className="uitleg">De herkomst is een vaste vermelding van wat er op dat moment gemeld werd. Ze blijft bewaard, ook als het logboekitem later wijzigt of verdwijnt.</p>
+      <p className="uitleg">De herkomst is een vaste vermelding van wat er op dat moment gemeld werd. Ze blijft bewaard, ook als het logboekitem of de auditeis later wijzigt of verdwijnt.</p>
 
       <h2>Bijlagen</h2>
       {a.bijlagen.length === 0 ? <p className="uitleg">Geen bijlagen.</p> : (

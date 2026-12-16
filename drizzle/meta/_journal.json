@@ -176,6 +176,20 @@
       "when": 1797449106793,
       "tag": "0024_actie_audit_aanvullingen",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797459330819,
+      "tag": "0025_interne_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797459331529,
+      "tag": "0026_interne_audit_regels",
+      "breakpoints": true
     }
   ]
 }
