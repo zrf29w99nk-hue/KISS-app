@@ -15,7 +15,13 @@ export async function bereidDatabankVoor() {
   process.env.DATABASE_URL = TEST_URL;
   const c = postgres(TEST_URL, { max: 1, onnotice: () => {} });
   await migrate(drizzle(c), { migrationsFolder: "drizzle" });
-  await c`truncate plan_vaststelling, planopname, plan, actie_bron, actie_gebeurtenis, actie, actie_domein, externe_contact, externe_organisatie, document_versie, document, document_soort, roltoewijzing, persoon, organisatie_eenheid, bedrijf_nace, logboek_categorie, activiteit_log, logboek_gebeurtenis, koppeling, logboek_instelling, logboekitem, nummer_teller, bestand_gebruik, bestand, bedrijf_module, toegang_module, toegang, bedrijf, auth_session, auth_account, auth_verification, auth_user cascade`;
+  await c`truncate audit_gebeurtenis, audit_afsluiting, audit_vraag, audit, audit_eigen_eis, plan_vaststelling, planopname, plan, actie_bron, actie_gebeurtenis, actie, actie_domein, externe_contact, externe_organisatie, document_versie, document, document_soort, roltoewijzing, persoon, organisatie_eenheid, bedrijf_nace, logboek_categorie, activiteit_log, logboek_gebeurtenis, koppeling, logboek_instelling, logboekitem, nummer_teller, bestand_gebruik, bestand, bedrijf_module, toegang_module, toegang, bedrijf, auth_session, auth_account, auth_verification, auth_user cascade`;
+  // Centrale checklijst: enkel de eerste versie (uit de migratie) blijft.
+  await c.begin(async (t) => {
+    await t`set local session_replication_role = replica`;
+    await t`delete from checklijst_eis where versie_id <> '00000000-0000-4000-8000-000000000001'`;
+    await t`delete from checklijst_versie where id <> '00000000-0000-4000-8000-000000000001'`;
+  });
   return c;
 }
 

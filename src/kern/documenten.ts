@@ -70,7 +70,7 @@ const geldendeVersieSql = sql<number | null>`(select max(v.versienummer) from do
  * beheerrecht: niet vervallen en minstens één definitieve versie. Vertrouwelijke
  * documenten enkel met "vertrouwelijk.lezen" (admin, BESLIST door Rob 2026-12-14).
  */
-function zichtbaar(ctx: BedrijfsContext): SQL | undefined {
+export function documentZichtbaar(ctx: BedrijfsContext): SQL | undefined {
   const vertrouwelijk = heeftRecht(ctx, "vertrouwelijk.lezen") ? undefined : eq(document.vertrouwelijk, false);
   if (magBibliotheekBeheren(ctx)) return vertrouwelijk;
   return and(vertrouwelijk, isNull(document.vervallenOp), sql`${geldendeVersieSql} is not null`);
@@ -78,7 +78,7 @@ function zichtbaar(ctx: BedrijfsContext): SQL | undefined {
 
 async function leesDocument(tx: Tx, ctx: BedrijfsContext, id: string, vergrendel = false) {
   if (!UUID.test(id)) return undefined;
-  const q = tx.select().from(document).where(and(eq(document.id, id), eq(document.bedrijfId, ctx.bedrijf.id), zichtbaar(ctx)));
+  const q = tx.select().from(document).where(and(eq(document.id, id), eq(document.bedrijfId, ctx.bedrijf.id), documentZichtbaar(ctx)));
   const [r] = await (vergrendel ? q.for("update") : q);
   return r;
 }
@@ -271,7 +271,7 @@ function zoekPatroon(t: string) {
 /** Documenten die de gebruiker mag zien, met de geldende versie. Altijd enkel het actieve bedrijf. */
 export async function lijstDocumenten(ctx: BedrijfsContext, filter: DocumentFilter = {}) {
   vereisRecht(ctx, "bibliotheek.lezen");
-  const voorwaarden: (SQL | undefined)[] = [eq(document.bedrijfId, ctx.bedrijf.id), zichtbaar(ctx)];
+  const voorwaarden: (SQL | undefined)[] = [eq(document.bedrijfId, ctx.bedrijf.id), documentZichtbaar(ctx)];
   const zoek = (filter.zoek ?? "").trim().slice(0, 200);
   if (zoek) {
     const nr = /^(?:DOC[-\s]?)?(\d{4})[-\s](\d{1,6})$/i.exec(zoek);

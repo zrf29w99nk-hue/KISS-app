@@ -915,3 +915,179 @@ export const planVaststelling = pgTable("plan_vaststelling", {
   foreignKey({ name: "plan_vaststelling_plan_fk", columns: [t.planId, t.bedrijfId], foreignColumns: [plan.id, plan.bedrijfId] }).onDelete("restrict"),
   unique("plan_vaststelling_versie").on(t.planId, t.versie),
 ]);
+
+/* ---------- Interne audit: compliance audit (BESLIST Rob, 16/12/2026) ---------- */
+
+/**
+ * Centrale checklijst (KIS-sjabloon), beheerd door de KIS-beheerder, voor alle
+ * bedrijven dezelfde. Versies: een gepubliceerde versie wijzigt niet meer; een
+ * nieuwe versie geldt voor de volgende audit. Geen bedrijf_id: platformgegeven.
+ */
+export const checklijstVersie = pgTable("checklijst_versie", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Soort audit: nu enkel "compliance" (later VCA, FOD compliance). */
+  soort: text("soort").notNull(),
+  versie: integer("versie").notNull(),
+  titel: text("titel").notNull(),
+  toelichting: text("toelichting"),
+  /** concept of gepubliceerd. */
+  status: text("status").notNull().default("concept"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  /** Account-id van de KIS-beheerder (geen verwijzing: platformgegeven, los van accounts). */
+  aangemaaktDoor: text("aangemaakt_door"),
+  gepubliceerdOp: timestamp("gepubliceerd_op", { withTimezone: true }),
+  gepubliceerdDoor: text("gepubliceerd_door"),
+}, (t) => [
+  unique("checklijst_versie_nummer").on(t.soort, t.versie),
+  uniqueIndex("checklijst_een_concept").on(t.soort).where(sql`${t.status} = 'concept'`),
+]);
+
+/**
+ * Eis in een versie van de checklijst. De code blijft dezelfde over versies
+ * heen (zo herkent een volgende audit "dezelfde eis").
+ */
+export const checklijstEis = pgTable("checklijst_eis", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  versieId: uuid("versie_id").notNull().references(() => checklijstVersie.id, { onDelete: "restrict" }),
+  code: text("code").notNull(),
+  /** Codexboek I-X of "andere". */
+  boek: text("boek").notNull(),
+  /** Verwijzing naar de regelgeving, bv. "I.2-8" (vrije tekst, te valideren). */
+  verwijzing: text("verwijzing"),
+  categorie: text("categorie").notNull(),
+  eis: text("eis").notNull(),
+  /** Voorstel voor de titel van een actie bij NOK. */
+  actieTitel: text("actie_titel"),
+  /** Toelichting/aanbeveling, voorstel voor de omschrijving van de actie. */
+  actieToelichting: text("actie_toelichting"),
+  volgorde: integer("volgorde").notNull().default(0),
+}, (t) => [
+  unique("checklijst_eis_code").on(t.versieId, t.code),
+  index("checklijst_eis_versie_idx").on(t.versieId, t.volgorde),
+]);
+
+/** Eigen eisen van een bedrijf (admin), bv. klantvereisten of eigen beleid. BESLIST Rob: nu al. */
+export const auditEigenEis = pgTable("audit_eigen_eis", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  soort: text("soort").notNull().default("compliance"),
+  boek: text("boek").notNull(),
+  verwijzing: text("verwijzing"),
+  categorie: text("categorie").notNull(),
+  eis: text("eis").notNull(),
+  actieTitel: text("actie_titel"),
+  actieToelichting: text("actie_toelichting"),
+  volgorde: integer("volgorde").notNull().default(0),
+  actief: boolean("actief").notNull().default(true),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [index("audit_eigen_eis_bedrijf_idx").on(t.bedrijfId, t.soort, t.volgorde)]);
+
+/**
+ * Audit: cyclus concept -> geopend -> afgesloten. Afsluiten bevriest de inhoud
+ * (momentopname in audit_afsluiting) en maakt één nieuw concept aan.
+ * Heropenen kan (BESLIST Rob): opnieuw afsluiten geeft een nieuwe versie met nieuwe datum.
+ */
+export const audit = pgTable("audit", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull().references(() => bedrijf.id, { onDelete: "restrict" }),
+  soort: text("soort").notNull().default("compliance"),
+  jaar: integer("jaar").notNull(),
+  volgnummer: integer("volgnummer").notNull(),
+  titel: text("titel").notNull(),
+  status: text("status").notNull().default("concept"),
+  checklijstVersieId: uuid("checklijst_versie_id").references(() => checklijstVersie.id, { onDelete: "restrict" }),
+  vorigeAuditId: uuid("vorige_audit_id"),
+  /** Wie de audit uitvoert (vrije tekst: personen, externe adviseur). */
+  auditoren: text("auditoren"),
+  /** Omvang: vestigingen, activiteiten, opmerkingen. */
+  omvang: text("omvang"),
+  gppId: uuid("gpp_id"),
+  japId: uuid("jap_id"),
+  geopendOp: timestamp("geopend_op", { withTimezone: true }),
+  geopendDoor: text("geopend_door").references(() => user.id, { onDelete: "restrict" }),
+  /** Datum van de (laatste) afsluiting. */
+  afgeslotenOp: date("afgesloten_op"),
+  afgeslotenDoor: text("afgesloten_door").references(() => user.id, { onDelete: "restrict" }),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+  aangemaaktDoor: text("aangemaakt_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+  gewijzigdOp: timestamp("gewijzigd_op", { withTimezone: true }).notNull().defaultNow(),
+  gewijzigdDoor: text("gewijzigd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  unique("audit_id_bedrijf").on(t.id, t.bedrijfId),
+  unique("audit_nummer").on(t.bedrijfId, t.jaar, t.volgnummer),
+  foreignKey({ name: "audit_vorige_fk", columns: [t.vorigeAuditId, t.bedrijfId], foreignColumns: [t.id, t.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "audit_gpp_fk", columns: [t.gppId, t.bedrijfId], foreignColumns: [plan.id, plan.bedrijfId] }).onDelete("restrict"),
+  foreignKey({ name: "audit_jap_fk", columns: [t.japId, t.bedrijfId], foreignColumns: [plan.id, plan.bedrijfId] }).onDelete("restrict"),
+  uniqueIndex("audit_een_concept").on(t.bedrijfId, t.soort).where(sql`${t.status} = 'concept'`),
+  uniqueIndex("audit_een_geopend").on(t.bedrijfId, t.soort).where(sql`${t.status} = 'geopend'`),
+  uniqueIndex("audit_een_opvolger").on(t.vorigeAuditId).where(sql`${t.vorigeAuditId} is not null`),
+]);
+
+/**
+ * Eén eis in een audit, met de tekst zoals ze toen was (geen verwijzing die
+ * meeloopt) en de beoordeling. Herkomst: checklijst, eigen eis of vrije
+ * vaststelling ("buiten de checklijst").
+ */
+export const auditVraag = pgTable("audit_vraag", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  auditId: uuid("audit_id").notNull(),
+  herkomst: text("herkomst").notNull(),
+  /** Sleutel om dezelfde eis in een volgende audit te herkennen: code, E:id of V:id. */
+  sleutel: text("sleutel").notNull(),
+  boek: text("boek").notNull(),
+  verwijzing: text("verwijzing"),
+  categorie: text("categorie").notNull(),
+  eis: text("eis").notNull(),
+  actieTitel: text("actie_titel"),
+  actieToelichting: text("actie_toelichting"),
+  volgorde: integer("volgorde").notNull().default(0),
+  /** Niet meer in de checklijst (of eigen eis uitgeschakeld): ter info, niet te beoordelen. */
+  vervallen: boolean("vervallen").notNull().default(false),
+  /** Nieuw ten opzichte van de vorige audit. */
+  nieuw: boolean("nieuw").notNull().default(false),
+  resultaat: text("resultaat"),
+  vaststelling: text("vaststelling"),
+  beoordeeldOp: timestamp("beoordeeld_op", { withTimezone: true }),
+  beoordeeldDoor: text("beoordeeld_door").references(() => user.id, { onDelete: "restrict" }),
+  vorigResultaat: text("vorig_resultaat"),
+  vorigeVaststelling: text("vorige_vaststelling"),
+  vorigeVraagId: uuid("vorige_vraag_id"),
+  aangemaaktOp: timestamp("aangemaakt_op", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  unique("audit_vraag_id_bedrijf").on(t.id, t.bedrijfId),
+  unique("audit_vraag_sleutel").on(t.auditId, t.sleutel),
+  foreignKey({ name: "audit_vraag_audit_fk", columns: [t.auditId, t.bedrijfId], foreignColumns: [audit.id, audit.bedrijfId] }).onDelete("restrict"),
+  index("audit_vraag_audit_idx").on(t.bedrijfId, t.auditId, t.volgorde),
+]);
+
+/** Afsluiting van een audit: datum, vermelding en vaste momentopname. Onveranderlijk. */
+export const auditAfsluiting = pgTable("audit_afsluiting", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  auditId: uuid("audit_id").notNull(),
+  versie: integer("versie").notNull(),
+  afgeslotenOp: date("afgesloten_op").notNull(),
+  vermelding: text("vermelding"),
+  momentopname: jsonb("momentopname").notNull(),
+  geregistreerdOp: timestamp("geregistreerd_op", { withTimezone: true }).notNull().defaultNow(),
+  geregistreerdDoor: text("geregistreerd_door").notNull().references(() => user.id, { onDelete: "restrict" }),
+}, (t) => [
+  foreignKey({ name: "audit_afsluiting_audit_fk", columns: [t.auditId, t.bedrijfId], foreignColumns: [audit.id, audit.bedrijfId] }).onDelete("restrict"),
+  unique("audit_afsluiting_versie").on(t.auditId, t.versie),
+]);
+
+/** Historiek van een audit (enkel via triggers): status, beoordelingen, heropenen met reden. */
+export const auditGebeurtenis = pgTable("audit_gebeurtenis", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  bedrijfId: uuid("bedrijf_id").notNull(),
+  auditId: uuid("audit_id").notNull(),
+  soort: text("soort").notNull(),
+  tijdstip: timestamp("tijdstip", { withTimezone: true }).notNull().defaultNow(),
+  door: text("door"),
+  toelichting: text("toelichting"),
+  gegevens: jsonb("gegevens").notNull().default({}),
+}, (t) => [index("audit_gebeurtenis_audit_idx").on(t.bedrijfId, t.auditId, t.id)]);

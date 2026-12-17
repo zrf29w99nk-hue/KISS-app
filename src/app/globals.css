@@ -153,3 +153,19 @@ details.info .info-tekst {
 .cirkel-3 { color: #7cb342; }
 .cirkel-4 { color: #2e7d32; }
 .cirkel-geschrapt { color: #8a8f98; }
+
+/* Interne audit: resultaat per eis en telling per boek */
+.resultaat { display: inline-block; min-width: 2.6rem; text-align: center; font-size: .8rem; font-weight: 600; padding: .1rem .45rem; border-radius: 999px; background: #e1e6eb; color: #4a5560; }
+.resultaat-ok { background: #dff3e4; color: #1e6b33; }
+.resultaat-nok { background: #fde2e1; color: #8a1c1f; }
+.resultaat-nvt { background: #e3eefa; color: #1f4e79; }
+.resultaat-open { background: #fff1cc; color: #6b4e00; }
+.audit-boek > summary { cursor: pointer; font-weight: 600; padding: .4rem 0; }
+.audit-eis { border-top: 1px solid #e1e6eb; padding: .75rem 0; }
+.audit-eis-vervallen { opacity: .65; }
+.audit-eis .eis-kop { display: flex; gap: .5rem; align-items: baseline; flex-wrap: wrap; }
+.audit-eis .eis-tekst { margin: .3rem 0; white-space: pre-line; }
+.audit-eis details > summary { cursor: pointer; color: var(--blauw); font-size: .9rem; }
+.keuze-resultaat { display: flex; gap: 1rem; border: 0; padding: 0; margin: .25rem 0; }
+.keuze-resultaat label { display: inline-flex; gap: .25rem; align-items: center; font-weight: 600; }
+.percentage { font-variant-numeric: tabular-nums; font-weight: 600; }

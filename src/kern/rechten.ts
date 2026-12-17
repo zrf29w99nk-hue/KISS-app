@@ -67,6 +67,16 @@ export const RECHTEN = [
   "acties.beheren",
   /** Domeinlijst van de acties (enkel admin). */
   "acties.instellingen",
+  /** Interne audits bekijken (module audit: zien). */
+  "audit.lezen",
+  /**
+   * Audits voorbereiden, openen, beoordelen, afsluiten en heropenen; acties maken
+   * of koppelen vanuit een audit, ook zonder bewerkrecht op GPP en JAP
+   * (BESLIST Rob, 16/12/2026) (module audit: bewerken).
+   */
+  "audit.beheren",
+  /** Eigen eisen van het bedrijf voor de audit (enkel admin). */
+  "audit.instellingen",
   /**
    * Mijn taken: de acties waarvoor je zelf verantwoordelijk bent bekijken en
    * opvolgen (voortgang, status tot afgehandeld), ook zonder niveau op de
@@ -85,6 +95,7 @@ const MODULE_RECHTEN: Record<string, { zien: readonly Recht[]; bewerken: readonl
   bedrijfsprofiel: { zien: ["bedrijfsprofiel.lezen"], bewerken: ["bedrijfsprofiel.wijzigen"] },
   bibliotheek: { zien: ["bibliotheek.lezen"], bewerken: ["bibliotheek.beheren"] },
   "gpp-jap": { zien: ["acties.lezen"], bewerken: ["acties.beheren"] },
+  audit: { zien: ["audit.lezen"], bewerken: ["audit.beheren"] },
 };
 
 export const ROL_NAMEN: Record<Rol, string> = {

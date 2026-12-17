@@ -50,6 +50,7 @@ export async function Navigatie() {
         <>
           <p className="nav-kop">KIS-beheer</p>
           <Link href="/beheer" className="nav-item">Bedrijven en abonnementen</Link>
+          <Link href="/beheer/checklijst" className="nav-item">Checklijst compliance audit</Link>
         </>
       )}
     </nav>
